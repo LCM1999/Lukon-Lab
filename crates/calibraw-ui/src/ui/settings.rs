@@ -1521,7 +1521,10 @@ impl Settings {
             tr("Adapted code, bundled data, native libraries, optional AI models, Rust crates, fonts, and icons retain their listed upstream terms and notices."),
         );
         ui.label(tr("Built on the open-source RAW editor"));
-        ui.hyperlink_to("CalibRaw · Duecki & contributors", PROJECT_REPOSITORY);
+        ui.hyperlink_to(
+            "CalibRaw · Duecki & contributors",
+            "https://github.com/Duecki1/CalibRaw",
+        );
         ui.label("Copyright (C) 2026 Duecki and CalibRaw contributors");
         ui.label(tr_fmt(
             "Licensed under {license}.",
@@ -1530,7 +1533,7 @@ impl Settings {
         ui.hyperlink_to("Lukon Lab · GitHub", PROJECT_REPOSITORY);
         ui.hyperlink_to(
             tr("Upstream source and license"),
-            "https://github.com/Duecki1/CalibRaw",
+            "https://github.com/Duecki1/CalibRaw/blob/8262d46bfcab61515032fa3d36232fa9d93a8fdb/COPYING",
         );
 
         moduwu_design::action_row(ui, |ui| {

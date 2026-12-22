@@ -22,7 +22,7 @@ dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publi
 The Panasonic LUMIX Color Lab entry opens the original site. No Panasonic
 or creator LUTs from that site are redistributed.
 
-The local ARM64 debug APK includes Microsoft's ONNX Runtime 1.30.0 with
+The local ARM64 debug and release APKs include Microsoft's ONNX Runtime 1.30.0 with
 WebGPU/Dawn from the matching [CalibRaw v1.6.1 ARM64 release](https://github.com/Duecki1/CalibRaw/releases/tag/v1.6.1).
 The [build script](scripts/lukon-lab.ps1) verifies the release and runtime SHA-256
 digests. See the [upstream build recipe](android/app/src/main/cpp/cmake/OnnxRuntime.cmake).
