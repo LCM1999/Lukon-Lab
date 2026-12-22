@@ -1013,27 +1013,75 @@ fn finite_positive_or_zero(value: f32) -> f32 {
     }
 }
 
-/// Unpacks the sensor data of the file opened in `ctx`. A Nikon HE/HE* file
-/// fails as [`RefusedFormat::NikonHighEfficiency`]: every LibRaw build compiles
-/// packaging/libraw/nikonhe-disabled.cpp in place of that decoder.
+/// The decoder name LibRaw reports for the Nikon HE/HE* implementation. The
+/// disabled replacement keeps the same name, so this alone proves nothing
+/// about what the linked library does.
+const NIKON_HE_DECODER: &str = "nikon_he_load_raw()";
+
+/// Records the first Nikon HE/HE* unpack attempt of the process: the build
+/// capability, the actual decoder, LibRaw's return value and the call time.
+static NIKON_HE_UNPACK_DIAGNOSTIC: OnceLock<()> = OnceLock::new();
+
+/// Unpacks the sensor data of the file opened in `ctx`.
+///
+/// LibRaw dispatches both HE and HE* to `nikon_he_load_raw()` and both native
+/// implementations expose that same name. Only a build whose verified record
+/// names the disabled source reports [`RefusedFormat::NikonHighEfficiency`];
+/// an enabled or unverified build reports the ordinary LibRaw error with the
+/// camera, decoder and error code instead of a refusal it cannot substantiate.
 fn unpack(ctx: &LibRawContext, action: &str) -> Result<()> {
     const LIBRAW_UNSUPPORTED_FILE: i32 = -2;
     // LibRaw forgets the decoder when a failed unpack recycles the context, so
-    // it is read first.
-    let nikon_he = decoder_is_nikon_he(ctx);
+    // it is read first, along with the camera name used in a failure detail.
+    let decoder = decoder_name(ctx);
+    let nikon_he = decoder.as_deref() == Some(NIKON_HE_DECODER);
+    let camera = if nikon_he {
+        let iparams = &ctx.data().rawdata.iparams;
+        let make = c_array_to_string(&iparams.make);
+        let model = c_array_to_string(&iparams.model);
+        format!("{make} {model}").trim().to_owned()
+    } else {
+        String::new()
+    };
+    let capability = super::NikonHeCapability::current();
+    let started = Instant::now();
     // SAFETY: `ctx` is a live context with a file opened (type invariant).
     let result = unsafe { ffi::libraw_unpack(ctx.raw) };
-    if result == LIBRAW_UNSUPPORTED_FILE && nikon_he {
-        return Err(super::refused_format_error(
-            super::RefusedFormat::NikonHighEfficiency,
-            format!("LibRaw failed to {action}: CalibRaw does not support Nikon HE/HE* RAW files"),
+    let elapsed = started.elapsed();
+    if nikon_he && NIKON_HE_UNPACK_DIAGNOSTIC.set(()).is_ok() {
+        crate::diagnostics::record(format!(
+            "Nikon HE/HE* unpack: build mode={}, decoder={}, libraw_unpack={result}, elapsed={:.3}s, camera={camera}",
+            capability.label(),
+            decoder.as_deref().unwrap_or("unknown"),
+            elapsed.as_secs_f64()
         ));
+    }
+    if result == LIBRAW_UNSUPPORTED_FILE && nikon_he {
+        if capability == super::NikonHeCapability::Disabled {
+            return Err(super::refused_format_error(
+                super::RefusedFormat::NikonHighEfficiency,
+                format!(
+                    "LibRaw failed to {action}: this build does not support Nikon HE/HE* RAW; use a lossless-compressed NEF"
+                ),
+            ));
+        }
+        // Enabled or unverified: an unsupported return is an ordinary LibRaw
+        // failure (file variant or unexpected library), not a known refusal.
+        return Err(anyhow::Error::new(super::UnsupportedRawFormat {
+            detail: format!(
+                "LibRaw failed to {action}: {} ({result}); camera={camera}, decoder={}, build={}",
+                libraw_error_message(result),
+                decoder.as_deref().unwrap_or("unknown"),
+                capability.label()
+            ),
+            refused: None,
+        }));
     }
     check_libraw(result, action)
 }
 
-/// Whether LibRaw picked its Nikon HE/HE* decoder for the opened file.
-fn decoder_is_nikon_he(ctx: &LibRawContext) -> bool {
+/// The name of the decoder LibRaw picked for the opened file, when it reports one.
+fn decoder_name(ctx: &LibRawContext) -> Option<String> {
     let mut info = ffi::libraw_decoder_info_t {
         decoder_name: std::ptr::null(),
         decoder_flags: 0,
@@ -1042,11 +1090,28 @@ fn decoder_is_nikon_he(ctx: &LibRawContext) -> bool {
     // place for LibRaw to write the decoder's name and flags.
     let result = unsafe { ffi::libraw_get_decoder_info(ctx.raw, &mut info) };
     if result != 0 || info.decoder_name.is_null() {
-        return false;
+        return None;
     }
     // SAFETY: a non-null decoder name is a static NUL-terminated string in
     // LibRaw (src/utils/decoder_info.cpp).
-    unsafe { CStr::from_ptr(info.decoder_name) }.to_bytes() == b"nikon_he_load_raw()"
+    Some(
+        unsafe { CStr::from_ptr(info.decoder_name) }
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+/// LibRaw's message for an error code; a static string it never frees.
+fn libraw_error_message(err: i32) -> String {
+    // SAFETY: `libraw_strerror` returns null or a static NUL-terminated string.
+    unsafe {
+        let ptr = ffi::libraw_strerror(err);
+        if ptr.is_null() {
+            "unknown LibRaw error".into()
+        } else {
+            CStr::from_ptr(ptr).to_string_lossy().into_owned()
+        }
+    }
 }
 
 fn check_libraw(err: i32, action: &str) -> Result<()> {
@@ -1056,15 +1121,7 @@ fn check_libraw(err: i32, action: &str) -> Result<()> {
         return Ok(());
     }
 
-    // SAFETY: `libraw_strerror` returns null or a static NUL-terminated string.
-    let message = unsafe {
-        let ptr = ffi::libraw_strerror(err);
-        if ptr.is_null() {
-            "unknown LibRaw error".into()
-        } else {
-            CStr::from_ptr(ptr).to_string_lossy().into_owned()
-        }
-    };
+    let message = libraw_error_message(err);
 
     let detail = format!("LibRaw failed to {action}: {message} ({err})");
     if err == LIBRAW_UNSUPPORTED_FILE {

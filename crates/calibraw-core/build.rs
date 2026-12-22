@@ -3,8 +3,21 @@ use std::process::Command;
 
 #[path = "build_support/lensfun_version.rs"]
 mod lensfun_version;
+#[path = "build_support/sha256.rs"]
+mod sha256;
 #[path = "build_support/workspace_metadata.rs"]
 mod workspace_metadata;
+
+/// Build-system record written beside a local LibRaw build tree once it built
+/// successfully. It binds the selected Nikon HE/HE* source and the produced
+/// library so a declaration cannot outlive the library it describes.
+const NIKON_HE_BUILD_RECORD: &str = "calibraw-nikon-he-build.txt";
+/// SHA-256 of upstream LibRaw's src/decoders/nikonhe.cpp at the pinned commit.
+const NIKON_HE_UPSTREAM_DECODER_SHA256: &str =
+    "146ef6730983a505d24a994c73a32958d55332ec51db634b7c4b2c1af5cc5df3";
+/// SHA-256 of packaging/libraw/nikonhe-disabled.cpp.
+const NIKON_HE_DISABLED_DECODER_SHA256: &str =
+    "ec9f63ddd83858ce2eb4c23b0feca3cd7514522ad5d4d920ed1a7397151f8650";
 
 fn main() {
     let build_metadata = workspace_metadata::WorkspaceMetadata::load_from_manifest_dir()
@@ -19,6 +32,7 @@ fn main() {
         "CALIBRAW_LENSFUN_ROOT",
         "CALIBRAW_ALLOW_NO_LIBRAW",
         "BINDGEN_EXTRA_CLANG_ARGS",
+        "LUKON_NIKON_HE",
     ] {
         println!("cargo:rerun-if-env-changed={variable}");
     }
@@ -26,19 +40,157 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(lensfun_available)");
 
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let libraw_revision = build_metadata.libraw_revision.clone();
     if target_os == "android" {
-        configure_android_libraw(build_metadata.android_min_sdk);
+        configure_android_libraw(build_metadata.android_min_sdk, &libraw_revision);
         configure_android_lensfun();
     } else if target_os == "ios" {
         configure_ios_libraw();
         configure_ios_lensfun();
+        // iOS builds stay on the disabled implementation (packaging/libraw/nikonhe-disabled.cpp).
+        emit_nikon_he_capability(NikonHeCapability::Disabled);
     } else {
         // Lensfun first: LibRaw's probe can add a system library folder to the
         // link search path, which would otherwise find a distribution Lensfun
         // before the pinned one.
         configure_desktop_lensfun();
-        configure_desktop_libraw();
+        configure_desktop_libraw(&libraw_revision);
     }
+}
+
+/// What the LibRaw archive linked into this build is known to contain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NikonHeCapability {
+    /// The build record names the disabled source and its digest matches.
+    Disabled,
+    /// The build record names upstream's decoder and its digest matches.
+    Upstream,
+    /// No trustworthy record (system pkg-config libraries, partial check builds).
+    Unknown,
+}
+
+impl NikonHeCapability {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Upstream => "upstream",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+fn emit_nikon_he_capability(capability: NikonHeCapability) {
+    println!(
+        "cargo:rustc-env=CALIBRAW_NIKON_HE_CAPABILITY={}",
+        capability.as_str()
+    );
+}
+
+/// Reads and checks the Nikon HE/HE* build record of a locally staged LibRaw.
+/// A missing record is an unverified development build (`Unknown`); a record
+/// that exists but disagrees with the library, the pinned revision or the
+/// decoder digest stops the build instead of misreporting the linked codec.
+fn nikon_he_capability_from_record(
+    root: &Path,
+    library: &Path,
+    libraw_revision: &str,
+) -> NikonHeCapability {
+    let record_path = root.join(NIKON_HE_BUILD_RECORD);
+    println!("cargo:rerun-if-changed={}", record_path.display());
+    if !record_path.is_file() {
+        println!(
+            "cargo:warning=LibRaw at {} has no {NIKON_HE_BUILD_RECORD}; Nikon HE capability is unknown",
+            root.display()
+        );
+        return NikonHeCapability::Unknown;
+    }
+    let text = std::fs::read_to_string(&record_path).unwrap_or_else(|error| {
+        panic!(
+            "could not read Nikon HE build record {}: {error}",
+            record_path.display()
+        )
+    });
+    let mut fields = std::collections::BTreeMap::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            panic!(
+                "malformed Nikon HE build record {}: {line:?}",
+                record_path.display()
+            );
+        };
+        fields.insert(key.trim().to_owned(), value.trim().to_owned());
+    }
+    let required = |key: &str| -> String {
+        fields.get(key).cloned().unwrap_or_else(|| {
+            panic!(
+                "Nikon HE build record {} is missing {key}",
+                record_path.display()
+            )
+        })
+    };
+    assert_eq!(
+        required("schema"),
+        "1",
+        "unsupported Nikon HE build record schema in {}",
+        record_path.display()
+    );
+    let capability = match required("mode").as_str() {
+        "disabled" => NikonHeCapability::Disabled,
+        "upstream" => NikonHeCapability::Upstream,
+        other => panic!(
+            "Nikon HE build record {} has unknown mode {other:?}; expected disabled or upstream",
+            record_path.display()
+        ),
+    };
+    assert_eq!(
+        required("revision"),
+        libraw_revision,
+        "Nikon HE build record {} belongs to another LibRaw revision",
+        record_path.display()
+    );
+    let expected_decoder = match capability {
+        NikonHeCapability::Disabled => NIKON_HE_DISABLED_DECODER_SHA256,
+        NikonHeCapability::Upstream => NIKON_HE_UPSTREAM_DECODER_SHA256,
+        NikonHeCapability::Unknown => unreachable!("a record always names a built mode"),
+    };
+    let decoder = required("decoder_sha256");
+    assert_eq!(
+        decoder, expected_decoder,
+        "Nikon HE build record {} names mode {} but its decoder digest is not the source that mode compiles",
+        record_path.display(),
+        capability.as_str()
+    );
+    if let Some(decoder_path) = root
+        .join("src/decoders/nikonhe.cpp")
+        .is_file()
+        .then(|| root.join("src/decoders/nikonhe.cpp"))
+    {
+        let actual_decoder = sha256::file_hex(&decoder_path)
+            .unwrap_or_else(|error| panic!("could not hash {}: {error}", decoder_path.display()));
+        assert_eq!(
+            actual_decoder,
+            expected_decoder,
+            "{} is not the decoder named by the Nikon HE build record",
+            decoder_path.display()
+        );
+    }
+    let actual_library = sha256::file_hex(library).unwrap_or_else(|error| {
+        panic!(
+            "could not hash the LibRaw archive {}: {error}",
+            library.display()
+        )
+    });
+    assert_eq!(
+        required("library_sha256"),
+        actual_library,
+        "the LibRaw archive {} does not match its Nikon HE build record; rebuild it for the selected mode",
+        library.display()
+    );
+    capability
 }
 
 fn allow_no_libraw() -> bool {
@@ -181,14 +333,25 @@ fn configure_ios_lensfun() {
     );
 }
 
-fn configure_android_libraw(android_min_sdk: u32) {
+fn configure_android_libraw(android_min_sdk: u32, libraw_revision: &str) {
     let target = std::env::var("TARGET").expect("Cargo did not set TARGET");
     let abi =
         android_abi(&target).unwrap_or_else(|| panic!("unsupported Android target: {target}"));
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let nikon_he_mode = match std::env::var("LUKON_NIKON_HE") {
+        Ok(value) if value.trim().is_empty() || value.trim() == "disabled" => "disabled",
+        Ok(value) if value.trim() == "upstream" => "upstream",
+        Ok(value) => panic!("LUKON_NIKON_HE must be 'disabled' or 'upstream' (got '{value}')"),
+        Err(_) => "disabled",
+    };
     let root = std::env::var_os("CALIBRAW_LIBRAW_ROOT")
         .map(PathBuf::from)
-        .unwrap_or_else(|| manifest_dir.join("../../android/native/libraw").join(abi));
+        .unwrap_or_else(|| {
+            manifest_dir
+                .join("../../android/native/libraw")
+                .join(abi)
+                .join(nikon_he_mode)
+        });
     let header = root.join("include/libraw/libraw.h");
     let library = root.join("lib/libraw.a");
     // Native build flags can change the archive without changing any headers.
@@ -200,6 +363,7 @@ fn configure_android_libraw(android_min_sdk: u32) {
                 "cargo:warning=Android LibRaw is absent at {}; RAW loading is disabled for this check",
                 root.display()
             );
+            emit_nikon_he_capability(NikonHeCapability::Unknown);
             return;
         }
         panic!(
@@ -219,6 +383,11 @@ fn configure_android_libraw(android_min_sdk: u32) {
     println!("cargo:rustc-link-lib=log");
     println!("cargo:rustc-link-lib=android");
 
+    emit_nikon_he_capability(nikon_he_capability_from_record(
+        &root,
+        &library,
+        libraw_revision,
+    ));
     generate_bindings(&header, &[root.join("include")], Some(android_min_sdk));
 }
 
@@ -356,7 +525,7 @@ fn generate_lensfun_bindings(header: &Path, include_paths: &[PathBuf]) {
     write_bindings(bindings, "lensfun_bindings.rs", "Lensfun");
 }
 
-fn configure_desktop_libraw() {
+fn configure_desktop_libraw(libraw_revision: &str) {
     // LibRaw's Makefile.msvc produces a static archive without a .pc file.
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
         if let Some(root) = std::env::var_os("CALIBRAW_LIBRAW_ROOT").map(PathBuf::from) {
@@ -372,6 +541,11 @@ fn configure_desktop_libraw() {
                 root.join("lib").display()
             );
             println!("cargo:rustc-link-lib=static=libraw_static");
+            emit_nikon_he_capability(nikon_he_capability_from_record(
+                &root,
+                &library,
+                libraw_revision,
+            ));
             generate_bindings(&header, &[root], None);
             return;
         }
@@ -388,6 +562,7 @@ fn configure_desktop_libraw() {
         allow_or_fail_without_desktop_libraw(
             "LibRaw was not found through pkg-config. Install libraw/libraw.pc to enable RAW decoding.",
         );
+        emit_nikon_he_capability(NikonHeCapability::Unknown);
         return;
     };
 
@@ -399,9 +574,14 @@ fn configure_desktop_libraw() {
         allow_or_fail_without_desktop_libraw(
             "LibRaw pkg-config metadata was found, but libraw.h was absent from its include paths.",
         );
+        emit_nikon_he_capability(NikonHeCapability::Unknown);
         return;
     };
 
+    // A system LibRaw found through pkg-config has no build record binding it
+    // to the selected decoder source. It stays useful for development probing,
+    // but it cannot claim to be a verified upstream or disabled build.
+    emit_nikon_he_capability(NikonHeCapability::Unknown);
     generate_bindings(&header, &libraw.include_paths, None);
 }
 

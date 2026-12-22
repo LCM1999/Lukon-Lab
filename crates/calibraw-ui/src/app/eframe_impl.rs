@@ -397,6 +397,10 @@ impl eframe::App for CalibRawApp {
         false
     }
 
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        crate::platform::clear_color(visuals)
+    }
+
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.keep_saved_window_out_of_full_screen(storage);
     }

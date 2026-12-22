@@ -45,12 +45,12 @@
 | 设备或场景 | 当前支持与验证范围 |
 | --- | --- |
 | Nikon Z50II · Wi-Fi | 独立收片测试包在真机上完成了热点直连、新拍自动上传和重复文件处理。完整应用通过了手机本地 FTP 回环收片，尚待用机身复测整条流程。 |
-| Nikon Z50II · NEF | 公开无损压缩样片已在手机上完成显影、调色和 5600 × 3728 JPEG 导出。高效率和高效率★文件可接收，不能显影。 |
+| Nikon Z50II · NEF | 公开无损压缩样片已在手机上完成显影、调色和 5600 × 3728 JPEG 导出。Windows x64 的本地 upstream 验证构建已实测 HE 与 HE★ 的完整传感器解码；默认禁用构建仍只接收这两种文件，不能显影。 |
 | Panasonic LUMIX S 系 | 用厂商应用传片，在「文件夹 → LUMIX Lab」授权实际保存目录。尚未实现松下私有 Wi-Fi 直连。S9 的公开 RW2 样片已在手机上显影并导出 6016 × 4016 JPEG。 |
 | USB · MTP | 已接入 Android USB Host 与 MTP。机身兼容性和连接期间能否拍摄仍需实测。 |
 
 <a id="not-supported"></a>
-**格式限制**　当前构建没有 Nikon HE / HE★ 和 HEIC / HEIF 解码器。看到内嵌 JPEG 预览不代表 RAW 能显影。建议先用一张照片测试完整流程。
+**格式限制**　默认构建不编译 Nikon HE / HE★ 解码器，也没有 HEIC / HEIF 解码器；看到内嵌 JPEG 预览不代表 RAW 能显影。已在 Windows x64 本地验证 Z50II 的 HE（压缩值 13）和 HE★（14）完整解码：构建时设置 `LUKON_NIKON_HE=upstream`，详见[开发说明](docs/DEVELOPMENT.md)与[本机实测记录](docs/lukon.md#实测样片)。其他机型、平台和渠道仍按禁用构建验收。建议先用一张照片测试完整流程。
 
 **GPU 与 AI**　编辑器使用 Vulkan。设置中的「将 GPU 用于 AI（实验性）」独立控制模型推理，可回退到 CPU。不同机型与模型的表现有差异，首次运行可能较慢。参见[实测数据与构建说明](docs/lukon.md)。
 
@@ -78,10 +78,16 @@ Windows 上的[本机打包脚本](scripts/lukon-lab.ps1)依赖预先准备的 `
 
 ```powershell
 pwsh -NoProfile -File .\scripts\lukon-windows.ps1
-.\target\debug\calibraw.exe
+.\target\nikon-he\disabled\debug\calibraw.exe
+
+# Nikon HE/HE★ 本地验证构建（只用于已核验的渠道）
+$env:LUKON_NIKON_HE = 'upstream'
+pwsh -NoProfile -File .\scripts\lukon-windows.ps1
+.\target\nikon-he\upstream\debug\calibraw.exe
 ```
 
-Windows 版保留上游内部可执行文件名。脚本还会构建用于解码检查和平均堆栈的 `lukon.exe`，以及独立 FTP 接收器 `lukon-receive.exe`。详见[开发说明](docs/lukon.md#构建)。
+Windows 版保留上游内部可执行文件名。脚本还会构建用于解码检查和平均堆栈的 `lukon.exe`，以及独立 FTP 接收器 `lukon-receive.exe`。`LUKON_NIKON_HE` 只接受 `disabled`（未指定时的默认值）和 `upstream`；两种模式分别使用自己的 LibRaw 编译目录与 Cargo 输出目录。详见[开发说明](docs/lukon.md#构建)。
+Windows 界面默认以 Direct3D 12 + DirectComposition 呈现，以避免窗口化 G-SYNC / FreeSync 闪烁；构建脚本会把 Windows SDK 的 `dxcompiler.dll` 和 `dxil.dll` 放到可执行文件旁，运行和打包时请保留。
 
 ## 反馈问题
 

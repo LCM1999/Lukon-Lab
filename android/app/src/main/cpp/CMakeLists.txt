@@ -47,6 +47,17 @@ if(DEFINED CALIBRAW_LIBRAW_VERSION AND NOT CALIBRAW_LIBRAW_VERSION STREQUAL CALI
     message(FATAL_ERROR
         "Cargo.toml requests LibRaw ${CALIBRAW_LIBRAW_VERSION}, but this CMake pin is ${CALIBRAW_LIBRAW_COMMIT}")
 endif()
+
+# Nikon HE/HE* decoder selection, forwarded from Gradle (LUKON_NIKON_HE).
+# disabled is the default for every channel: it compiles
+# packaging/libraw/nikonhe-disabled.cpp in place of upstream's decoder.
+# upstream keeps LibRaw's original source and is only for verified channels.
+set(LUKON_NIKON_HE "disabled" CACHE STRING "Nikon HE/HE* decoder: disabled or upstream")
+if(NOT LUKON_NIKON_HE STREQUAL "disabled" AND NOT LUKON_NIKON_HE STREQUAL "upstream")
+    message(FATAL_ERROR "LUKON_NIKON_HE must be disabled or upstream (got '${LUKON_NIKON_HE}')")
+endif()
+set(CALIBRAW_NIKON_HE_UPSTREAM_SHA256 146ef6730983a505d24a994c73a32958d55332ec51db634b7c4b2c1af5cc5df3)
+set(CALIBRAW_NIKON_HE_DISABLED_SHA256 ec9f63ddd83858ce2eb4c23b0feca3cd7514522ad5d4d920ed1a7397151f8650)
 # Lensfun master commit; it reports version 0.3.99, so Cargo.toml pins it by
 # commit. Keep in sync with scripts/build_lensfun.sh and the Flatpak manifest.
 set(CALIBRAW_LENSFUN_COMMIT 52cf1a7b0e82e07e0ecaa3391ee5106a6dd1ee54)
@@ -109,7 +120,7 @@ FetchContent_MakeAvailable(
 )
 
 set(CALIBRAW_ABI_STAGE "${CALIBRAW_NATIVE_STAGE_ROOT}")
-set(CALIBRAW_LIBRAW_STAGE "${CALIBRAW_ABI_STAGE}/libraw/${ANDROID_ABI}")
+set(CALIBRAW_LIBRAW_STAGE "${CALIBRAW_ABI_STAGE}/libraw/${ANDROID_ABI}/${LUKON_NIKON_HE}")
 set(CALIBRAW_LENSFUN_STAGE "${CALIBRAW_ABI_STAGE}/lensfun/${ANDROID_ABI}")
 set(CALIBRAW_EXTERNAL_ROOT "${CMAKE_BINARY_DIR}/calibraw-external")
 file(MAKE_DIRECTORY
@@ -154,25 +165,42 @@ if(NOT TARGET raw_r)
     message(FATAL_ERROR "Pinned LibRaw-cmake did not define the expected 'raw_r' target")
 endif()
 set_property(TARGET raw_r PROPERTY POSITION_INDEPENDENT_CODE ON)
-# Nikon HE/HE* RAWs store intoPIX TicoRAW (JPEG XS), a patent-licensed codec
-# CalibRaw never decodes. packaging/libraw/nikonhe-disabled.cpp is compiled in
-# place of LibRaw's decoder, so those files open as unsupported. The fetched
-# source tree is left untouched.
+# Nikon HE/HE* RAWs store intoPIX TicoRAW (JPEG XS), a patent-licensed codec.
+# disabled compiles packaging/libraw/nikonhe-disabled.cpp in place of LibRaw's
+# decoder, so those files open only for metadata and preview. upstream keeps
+# raw_r's original source list. The fetched source tree is left untouched.
 get_filename_component(calibraw_nikon_he_stub
     "${CMAKE_CURRENT_LIST_DIR}/../../../../../packaging/libraw/nikonhe-disabled.cpp"
     ABSOLUTE)
 get_target_property(calibraw_libraw_sources raw_r SOURCES)
 set(calibraw_libraw_sources_before ${calibraw_libraw_sources})
-list(FILTER calibraw_libraw_sources EXCLUDE REGEX "/src/decoders/nikonhe\\.cpp$")
-if(calibraw_libraw_sources STREQUAL calibraw_libraw_sources_before)
-    message(FATAL_ERROR "LibRaw's src/decoders/nikonhe.cpp is not among raw_r's sources; check the stub still matches LibRaw")
+set(calibraw_nikon_he_sources ${calibraw_libraw_sources})
+list(FILTER calibraw_nikon_he_sources INCLUDE REGEX "/src/decoders/nikonhe\\.cpp$")
+list(LENGTH calibraw_nikon_he_sources calibraw_nikon_he_source_count)
+if(NOT calibraw_nikon_he_source_count EQUAL 1)
+    message(FATAL_ERROR "raw_r must list exactly one src/decoders/nikonhe.cpp implementation; found ${calibraw_nikon_he_source_count}")
 endif()
-list(APPEND calibraw_libraw_sources "${calibraw_nikon_he_stub}")
-set_property(TARGET raw_r PROPERTY SOURCES ${calibraw_libraw_sources})
-# The stub includes LibRaw's internal header by the path the replaced file
-# uses, relative to src/decoders.
-set_property(SOURCE "${calibraw_nikon_he_stub}" TARGET_DIRECTORY raw_r
-    APPEND PROPERTY INCLUDE_DIRECTORIES "${calibraw_libraw_source_SOURCE_DIR}/src/decoders")
+if(LUKON_NIKON_HE STREQUAL "disabled")
+    file(SHA256 "${calibraw_nikon_he_stub}" calibraw_nikon_he_stub_sha256)
+    if(NOT calibraw_nikon_he_stub_sha256 STREQUAL CALIBRAW_NIKON_HE_DISABLED_SHA256)
+        message(FATAL_ERROR "packaging/libraw/nikonhe-disabled.cpp does not match the pinned disabled decoder digest")
+    endif()
+    list(FILTER calibraw_libraw_sources EXCLUDE REGEX "/src/decoders/nikonhe\\.cpp$")
+    if(calibraw_libraw_sources STREQUAL calibraw_libraw_sources_before)
+        message(FATAL_ERROR "LibRaw's src/decoders/nikonhe.cpp is not among raw_r's sources; check the stub still matches LibRaw")
+    endif()
+    list(APPEND calibraw_libraw_sources "${calibraw_nikon_he_stub}")
+    set_property(TARGET raw_r PROPERTY SOURCES ${calibraw_libraw_sources})
+    # The stub includes LibRaw's internal header by the path the replaced file
+    # uses, relative to src/decoders.
+    set_property(SOURCE "${calibraw_nikon_he_stub}" TARGET_DIRECTORY raw_r
+        APPEND PROPERTY INCLUDE_DIRECTORIES "${calibraw_libraw_source_SOURCE_DIR}/src/decoders")
+else()
+    file(SHA256 "${calibraw_libraw_source_SOURCE_DIR}/src/decoders/nikonhe.cpp" calibraw_nikon_he_upstream_sha256)
+    if(NOT calibraw_nikon_he_upstream_sha256 STREQUAL CALIBRAW_NIKON_HE_UPSTREAM_SHA256)
+        message(FATAL_ERROR "The pinned LibRaw archive does not contain the expected upstream nikonhe.cpp")
+    endif()
+endif()
 # RAW unpacking runs in this library, outside Rust's optimization settings.
 # Keep the third-party decoder optimized in development APKs too, matching the
 # Release-built Lensfun dependencies below. Debug symbols remain available.
@@ -188,12 +216,25 @@ add_custom_target(calibraw_stage_libraw
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "$<TARGET_FILE:raw_r>"
             "${CALIBRAW_LIBRAW_STAGE}/lib/libraw.a"
+    COMMAND "${CMAKE_COMMAND}"
+            "-DCALIBRAW_STAGE=${CALIBRAW_LIBRAW_STAGE}"
+            "-DLUKON_NIKON_HE=${LUKON_NIKON_HE}"
+            "-DCALIBRAW_LIBRAW_REVISION=${CALIBRAW_LIBRAW_COMMIT}"
+            "-DCALIBRAW_LIBRAW_ROOT=${calibraw_libraw_source_SOURCE_DIR}"
+            -P "${CMAKE_CURRENT_LIST_DIR}/WriteNikonHeRecord.cmake"
     DEPENDS raw_r
     BYPRODUCTS
         "${CALIBRAW_LIBRAW_STAGE}/include/libraw/libraw.h"
         "${CALIBRAW_LIBRAW_STAGE}/lib/libraw.a"
     VERBATIM
 )
+# Clear a previous mode record before any compilation; a failed raw_r build
+# must not leave a record claiming the old archive for a new build.
+add_custom_target(calibraw_clear_nikon_he_record
+    COMMAND "${CMAKE_COMMAND}" -E rm -f "${CALIBRAW_LIBRAW_STAGE}/calibraw-nikon-he-build.txt"
+    VERBATIM
+)
+add_dependencies(raw_r calibraw_clear_nikon_he_record)
 
 # -----------------------------------------------------------------------------
 # Lensfun and its mandatory core GLib dependency

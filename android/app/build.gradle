@@ -67,6 +67,20 @@ def calibrawLensfunRevision = requireMetadata("lensfun_revision", String)
 def calibrawUseLegacyPackaging = requireMetadata("android_use_legacy_packaging", Boolean)
 def calibrawOnnxRuntimeCmakeVersion = requireMetadata("android_onnxruntime_cmake_version", String)
 
+// Build-time Nikon HE/HE* decoder selection. An unspecified value stays
+// disabled; any other value than the two below stops configuration.
+// This is deliberately independent of Cargo features such as fdroid.
+def calibrawNikonHe = System.getenv("LUKON_NIKON_HE")
+calibrawNikonHe = calibrawNikonHe == null ? "" : calibrawNikonHe.trim()
+if (calibrawNikonHe.isEmpty()) {
+    calibrawNikonHe = "disabled"
+}
+if (!(calibrawNikonHe in ["disabled", "upstream"])) {
+    throw new GradleException(
+        "LUKON_NIKON_HE must be 'disabled' or 'upstream' (got '${calibrawNikonHe}')"
+    )
+}
+
 def calibrawVersionCode = providers.gradleProperty("calibrawVersionCode")
     .getOrElse("1")
     .toInteger()
@@ -150,6 +164,7 @@ android {
                     "-DCALIBRAW_LIBRAW_VERSION=${calibrawLibrawRevision}",
                     "-DCALIBRAW_LENSFUN_VERSION=${calibrawLensfunRevision}",
                     "-DCALIBRAW_ONNXRUNTIME_CMAKE_VERSION=${calibrawOnnxRuntimeCmakeVersion}",
+                    "-DLUKON_NIKON_HE=${calibrawNikonHe}",
                     "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
                 )
             }
@@ -249,18 +264,21 @@ calibrawAbis.each { abi ->
         dependsOn("buildCMakeDebug[${abi}][calibraw_native_deps]")
         workingDir repositoryRoot
         environment "CALIBRAW_NATIVE_DEPS_READY", "1"
+        environment "LUKON_NIKON_HE", calibrawNikonHe
         commandLine(["cargo", "xtask", "build-android", abi, "debug"] + rustFeatureArgs)
     }
     releaseRustTasks << tasks.register("buildRustRelease${suffix}", Exec) {
         dependsOn("buildCMakeRelWithDebInfo[${abi}][calibraw_native_deps]")
         workingDir repositoryRoot
         environment "CALIBRAW_NATIVE_DEPS_READY", "1"
+        environment "LUKON_NIKON_HE", calibrawNikonHe
         commandLine(["cargo", "xtask", "build-android", abi, "release"] + rustFeatureArgs)
     }
     profilingRustTasks << tasks.register("buildRustProfiling${suffix}", Exec) {
         dependsOn("buildCMakeRelWithDebInfo[${abi}][calibraw_native_deps]")
         workingDir repositoryRoot
         environment "CALIBRAW_NATIVE_DEPS_READY", "1"
+        environment "LUKON_NIKON_HE", calibrawNikonHe
         commandLine(["cargo", "xtask", "build-android", abi, "profiling"] + rustFeatureArgs)
     }
 }

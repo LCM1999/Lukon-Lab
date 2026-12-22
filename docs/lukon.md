@@ -33,10 +33,10 @@
 - 在「编辑 → LUT → 在线 LUT」中选择 [Lightframes](https://www.lightframes.si/free-presets-luts) 的一个风格。下载后再点本地列表里的风格应用，调整强度。已入库的项目在菜单中标有勾号。下载仅请求所选的公开文件，超时、失败或内容版本不一致时使用随包的离线副本，不发送照片。
 - 同一菜单中的 [LUMIX Color Lab](https://lumix-base.jpn.panasonic.com/color-lab/) 打开松下官方网站。按其要求登录、核对用途并下载，解压后从「导入」选择兼容的 3D `.cube`。请核对 LUT 所需的色彩空间和照片风格，专为 V-Log 或特定机内照片风格设计的 LUT 不保证与手机上的 sRGB 效果一致。
 
-Windows 构建后运行 `target/debug/calibraw.exe`。Windows 版本沿用上游的部分设置路径。上游启动逻辑在 NVIDIA 设备上会尝试为本程序配置窗口 G-SYNC。
+Windows 构建后运行 `target/nikon-he/<模式>/debug/calibraw.exe`（模式为 `disabled` 或 `upstream`，未指定 `LUKON_NIKON_HE` 时是 `disabled`）。Windows 版本沿用上游的部分设置路径。上游启动逻辑在 NVIDIA 设备上会尝试为本程序配置窗口 G-SYNC。界面默认通过 Direct3D 12 和 DirectComposition 的透明交换链呈现，让 DWM 始终参与合成，避免 AMD FreeSync / NVIDIA G-SYNC 把窗口化输入重绘当作游戏可变刷新率而造成闪烁；设置 `CALIBRAW_NO_COMPOSITOR_PRESENTATION=1` 或选择已保存的 Vulkan 后端可回到旧呈现路径。构建脚本会把 Windows SDK 的 `dxcompiler.dll` 与 `dxil.dll` 复制到可执行文件旁，它们是当前预览着色器所需的 DXC 运行时，运行时请保留在同目录。
 
 1. 在图库打开照片所在目录，选择两张以上相同曝光、机型和尺寸的照片。
-2. 在「更多」或右键菜单中选择「合并 → 平均堆栈」。手持连拍保留自动对齐，固定机位可以关闭。
+2. 在「更多」或右键菜单中选择「合并 → 平均堆栈」。手持连拍保留自动对齐，固定机位可以关闭。自动对齐因某些帧位移或缩放过大而失败时，会继续检查其余帧并在失败提示中列出全部超限帧；可移除这些帧后重试，或确认机位固定后关闭对齐。
 3. 选择「合并并打开」继续调整。结果另存为带 `-Mean` 的 TIFF，源片和已有编辑记录保持不变。图库还保留上游的 HDR、景深合成与全景入口。
 
 连拍从按路径排序的中间帧开始配准，计入每个位置的有效贡献，等权平均。未对齐区域不填黑。运动主体可能留下重影，包围曝光应使用 HDR 合并。此模式没有局部运动补偿。若提示纹理不足，仅在确认机位固定时关闭对齐。
@@ -44,25 +44,25 @@ Windows 构建后运行 `target/debug/calibraw.exe`。Windows 版本沿用上游
 命令行用法如下。写出目标必须为尚不存在的文件。
 
 ```powershell
-.\target\debug\lukon.exe probe "D:\Photos\S9.RW2" "D:\Photos\Z50II.NEF"
-.\target\debug\lukon.exe mean "D:\Photos\burst.tif" "D:\Photos\001.NEF" "D:\Photos\002.NEF"
-.\target\debug\lukon.exe mean --tripod "D:\Photos\still.tif" "D:\Photos\01.png" "D:\Photos\02.png"
+.\target\nikon-he\disabled\debug\lukon.exe probe "D:\Photos\S9.RW2" "D:\Photos\Z50II.NEF"
+.\target\nikon-he\disabled\debug\lukon.exe mean "D:\Photos\burst.tif" "D:\Photos\001.NEF" "D:\Photos\002.NEF"
+.\target\nikon-he\disabled\debug\lukon.exe mean --tripod "D:\Photos\still.tif" "D:\Photos\01.png" "D:\Photos\02.png"
 ```
 
 `probe` 读取完整传感器马赛克，检查尺寸、样本数和动态范围。它拒绝已去马赛克的栅格图和线性 DNG。批次逐张报告，任一失败返回非零。它不做色准认证。RAW 主文件写为线性 Rec.2020 RGB 浮点 TIFF，已显影图像写为 16 位 TIFF。
 
 ## 实测样片
 
-来自 [raw.pixls.us](https://raw.pixls.us/) 的 CC0 3:2 样片，按目录 SHA-256 校验，保留在本地被忽略的 `work/samples`。未提供给协作模型。
+来自 [raw.pixls.us](https://raw.pixls.us/) 的 CC0 3:2 样片，按 SHA-256 校验，保留在本地被忽略的 `work/samples`。未提供给协作模型。
 
 | 相机和模式 | 样片编号 | Windows 实测 |
 | --- | --- | --- |
 | Panasonic DC-S9，常规 24 MP RW2 | 7702 | 6016 × 4016，24,160,256 个 Bayer 样本，124–4095 |
 | Nikon Z50II，DX 无损压缩 NEF | 7762 | 5600 × 3728，20,876,800 个 Bayer 样本，1016–16383 |
-| Nikon Z50II，DX 高效率★ NEF | 7763 | 不支持传感器解码 |
-| Nikon Z50II，DX 高效率 NEF | 7764 | 不支持传感器解码 |
+| Nikon Z50II，DX 高效率★ NEF（压缩值 14） | 7763 | `upstream` 构建：5600 × 3728，20,876,800 个 Bayer 样本，1018–16383 |
+| Nikon Z50II，DX 高效率 NEF（压缩值 13） | 7764 | `upstream` 构建：5600 × 3728，20,876,800 个 Bayer 样本，1016–16383 |
 
-建议尼康使用无损压缩。上游以占位函数排除 HE 解码，详见 [开发说明](DEVELOPMENT.md)。修复 MSVC 将它与 JPEG XL DNG 占位函数折叠为同一地址的问题，保留拒绝路径。两份相同的无损 NEF 副本已跑通对齐和 5600 × 3728 浮点 TIFF 写出。S9 的同图双份输入已跑通固定机位模式，输出 6016 × 4016 浮点 TIFF。两份输出的全部像素均为有限值。这个检查只能验证处理流程，真实手持连拍的位移、重影和降噪收益需另测。
+默认构建建议尼康使用无损压缩：`disabled` 模式以占位函数排除 HE 解码，详见 [开发说明](DEVELOPMENT.md)。本地 Windows x64 验证构建以 `LUKON_NIKON_HE=upstream` 选择同一归档的原版 `nikonhe.cpp`，HE 和 HE★ 三张样片的 `lukon probe` 均成功并返回完整 Bayer（退出码 0）；禁用组仅无损样片成功（退出码 1）。像素对照与模式切换记录另见本地 `work/nikon-he-verification.md`。两份相同的无损 NEF 副本已跑通对齐和 5600 × 3728 浮点 TIFF 写出。S9 的同图双份输入已跑通固定机位模式，输出 6016 × 4016 浮点 TIFF。两份输出的全部像素均为有限值。这个检查只能验证处理流程，真实手持连拍的位移、重影和降噪收益需另测。
 
 ## Windows 验证记录
 
@@ -100,9 +100,13 @@ Windows x64 需要 Visual Studio C++ Build Tools、Windows SDK、Python 3 和 Ru
 ```powershell
 pwsh -NoProfile -File .\scripts\lukon-windows.ps1
 pwsh -NoProfile -File .\scripts\lukon-windows.ps1 -Offline
+
+# 仅用于已核验的本地渠道：启用 LibRaw 原版 Nikon HE/HE★ 解码
+$env:LUKON_NIKON_HE = 'upstream'
+pwsh -NoProfile -File .\scripts\lukon-windows.ps1 -Offline
 ```
 
-首次构建用第一行，缓存齐备后可用第二行。脚本读取上游锁定的 LibRaw 版本与摘要，使用其 Makefile.msvc、项目 HE 占位实现和本地 libclang。当前 MSVC 开发版没有捆绑 Lensfun 或可选 AI 运行库，不用作发布包。上游 Linux/GNU 发布流程见 [开发说明](DEVELOPMENT.md)。
+首次构建用第一行，缓存齐备后可用第二行。脚本读取上游锁定的 LibRaw 版本与摘要（含原始与禁用实现的 SHA-256），以校验过的干净解压目录为源，分别建立 `work/tools/libraw-build/disabled` 与 `work/tools/libraw-build/upstream` 两个原生构建目录，以及 `target/nikon-he/<模式>` 两个 Cargo 输出目录。`disabled`（未指定时的默认值）编译项目 HE 占位实现；`upstream` 校验并编译归档原版 `nikonhe.cpp`。未知的 `LUKON_NIKON_HE` 立即报错。成功后 `calibraw-nikon-he-build.txt` 记录模式、解码器源摘要与静态库摘要，`calibraw-windows-build.txt` 记录目标、工具链和最终程序摘要；失败不会留下可被命中的新记录。当前 MSVC 开发版没有捆绑 Lensfun 或可选 AI 运行库，不用作发布包。上游 Linux/GNU 发布流程见 [开发说明](DEVELOPMENT.md)。
 
 Android 使用独立安装标识 `app.lukon.lab`，保持 Java 命名空间与 JNI 签名。安装后使用独立的应用数据目录，旧图库不会自动迁移。需要 JDK 17、SDK 36、Build Tools 35.0.0、NDK 28.2.13676358、CMake 3.22.1 / 4.1.2 和 cargo-ndk 4.1.2。参考 [Android 构建指南](DEVELOPMENT.md#android-build--signing)。JNI 静态检查不能替代生成和安装 APK。
 

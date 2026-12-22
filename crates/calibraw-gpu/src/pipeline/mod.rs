@@ -12,7 +12,7 @@ mod raw_merge;
 pub use focus_stack::{stack_focus, stack_mean};
 pub use hdr::merge_hdr_bracket;
 pub use panorama_merge::{merge_panorama, PanoramaMaster, PanoramaOptions};
-pub use raw_merge::{MergeOptions, MergedImage, SourceDenoiser};
+pub use raw_merge::{MergeOptions, MergedImage, SourceDenoiser, UnalignableFrames};
 
 pub use export::{
     compile_export_programs, compile_programs_for_edits, export_mask_pngs,

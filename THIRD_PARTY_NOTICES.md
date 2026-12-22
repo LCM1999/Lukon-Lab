@@ -376,6 +376,11 @@ native components:
   Copyright LibRaw LLC and other named contributors. LibRaw is dual-licensed
   under LGPL-2.1 and CDDL-1.0; CalibRaw uses the
   [LGPL-2.1 option](https://github.com/LibRaw/LibRaw/blob/a9a14b1970d188c25dade81f8326ff00a6e33649/LICENSE.LGPL).
+  Builds selecting `LUKON_NIKON_HE=upstream` also compile LibRaw's original
+  `src/decoders/nikonhe.cpp` from the same pinned source under that license
+  (Nikon HE/HE* / intoPIX TicoRAW); default builds compile
+  `packaging/libraw/nikonhe-disabled.cpp` instead. The corresponding source
+  and build scripts are distributed with the source repository.
 - [Lensfun master at 52cf1a7](https://github.com/lensfun/lensfun/tree/52cf1a7b0e82e07e0ecaa3391ee5106a6dd1ee54). The library
   is [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html) and its separately
   packaged profile database is

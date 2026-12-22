@@ -35,10 +35,11 @@ Builds:
       - cd ..
       - export PATH="$HOME/.cargo/bin:$$SDK$$/cmake/3.22.1/bin:$PATH"
       - export ANDROID_HOME=$$SDK$$ ANDROID_SDK_ROOT=$$SDK$$ ANDROID_NDK_HOME=$$NDK$$
+      - export LUKON_NIKON_HE=disabled
       - gradle :app:externalNativeBuildRelease -PcalibrawBuildRust=false
         -PcalibrawVersionCode=$$VERCODE$$
       - export ORT_LIB_LOCATION="$PWD/android/native/onnxruntime/arm64-v8a/lib" ORT_PREFER_DYNAMIC_LINK=1
-      - export CALIBRAW_LIBRAW_ROOT="$PWD/android/native/libraw/arm64-v8a" CALIBRAW_LENSFUN_ROOT="$PWD/android/native/lensfun/arm64-v8a"
+      - export CALIBRAW_LIBRAW_ROOT="$PWD/android/native/libraw/arm64-v8a/disabled" CALIBRAW_LENSFUN_ROOT="$PWD/android/native/lensfun/arm64-v8a"
       - export BINDGEN_EXTRA_CLANG_ARGS="--target=aarch64-linux-android26 --sysroot=$$NDK$$/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
       - export SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD) CARGO_INCREMENTAL=0
       - cargo ndk -t arm64-v8a --platform 26 -o android/app/src/main/jniLibs build
@@ -66,7 +67,9 @@ MaintainerNotes: |-
   SDK CMake 4.1.2 package and takes most of an hour, hence the timeout.
   LibRaw is built without its Nikon HE/HE* decoder (intoPIX TicoRAW, a
   patent-licensed codec): the Gradle build compiles
-  packaging/libraw/nikonhe-disabled.cpp in its place.
+  packaging/libraw/nikonhe-disabled.cpp in its place. F-Droid fixes
+  LUKON_NIKON_HE=disabled for its build; the mode is not inferred from the
+  fdroid Cargo feature.
   Reproducible builds against GitHub binaries are not enabled. F-Droid signs
   the resulting APK.
   Optional AI models are downloaded only after user consent; their license and

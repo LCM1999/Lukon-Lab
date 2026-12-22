@@ -634,7 +634,8 @@ pub(crate) struct LoadFailure {
 pub(crate) enum UnsupportedFormat {
     /// No decoder in CalibRaw reads it.
     Unknown,
-    /// A Nikon HE or HE* RAW, which CalibRaw never decodes.
+    /// A Nikon HE or HE* RAW refused by a build that compiles the disabled
+    /// decoder implementation.
     NikonHighEfficiency,
 }
 

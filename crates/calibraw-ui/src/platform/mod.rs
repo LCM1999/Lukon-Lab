@@ -66,6 +66,20 @@ pub(crate) use ios::main;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub(crate) use desktop::save_window_out_of_full_screen;
 
+/// The colour eframe clears each frame with before the app draws.
+pub(crate) fn clear_color(visuals: &eframe::egui::Visuals) -> [f32; 4] {
+    if cfg!(target_os = "windows") {
+        // The Windows compositor path uses a transparent native window to keep
+        // DWM in the presentation path. The app itself stays opaque: its panels
+        // cover the window, and this also makes unpainted pixels opaque.
+        let [red, green, blue, _] = visuals.panel_fill.to_normalized_gamma_f32();
+        [red, green, blue, 1.0]
+    } else {
+        // eframe::App's default clear colour (eframe 0.36.2, src/epi.rs).
+        eframe::egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180).to_normalized_gamma_f32()
+    }
+}
+
 /// Phones save no window between launches.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub(crate) fn save_window_out_of_full_screen(

@@ -42,14 +42,46 @@ pub use raster_clipping::{LinearSampleFormat, RasterClipping};
 pub use sensor_samples::SensorSamples;
 pub use sensor_saturation::SensorSaturation;
 
-/// A RAW format CalibRaw recognises but never decodes, so the user can be told
-/// why instead of being shown the generic "unsupported RAW" notice.
+/// A RAW format this build refuses to decode, so the user can be told why
+/// instead of being shown the generic "unsupported RAW" notice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefusedFormat {
-    /// Nikon HE/HE* RAW (intoPIX TicoRAW). Its codec is patent-licensed, so
-    /// every LibRaw build compiles `packaging/libraw/nikonhe-disabled.cpp` in
-    /// place of LibRaw's decoder.
+    /// Nikon HE/HE* RAW (intoPIX TicoRAW) in a build that compiles
+    /// `packaging/libraw/nikonhe-disabled.cpp` in place of LibRaw's decoder.
+    /// Builds selecting the upstream decoder never report this refusal.
     NikonHighEfficiency,
+}
+
+/// What the LibRaw archive linked into this binary is known to contain for
+/// Nikon HE/HE* RAW. The build script derives it from the native build record
+/// and library digest, never from the file extension, gallery preview or
+/// symbol names (which the disabled implementation shares).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NikonHeCapability {
+    /// The verified build record names the disabled decoder source.
+    Disabled,
+    /// The verified build record names upstream's Nikon HE/HE* decoder.
+    Upstream,
+    /// No trustworthy build record: a development or system LibRaw build.
+    Unknown,
+}
+
+impl NikonHeCapability {
+    pub fn current() -> Self {
+        match env!("CALIBRAW_NIKON_HE_CAPABILITY") {
+            "disabled" => Self::Disabled,
+            "upstream" => Self::Upstream,
+            _ => Self::Unknown,
+        }
+    }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Disabled => "disabled",
+            Self::Upstream => "upstream",
+            Self::Unknown => "unknown",
+        }
+    }
 }
 
 #[derive(Debug)]

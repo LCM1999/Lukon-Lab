@@ -299,7 +299,7 @@ enum Setup {
     ExportWatermark,
     /// The Subject mask's model downloading, in the blocking progress dialog.
     AiProgress,
-    /// A Nikon HE* photo, which CalibRaw does not decode.
+    /// A Nikon HE* photo refused by the disabled decoder build.
     FormatNotSupported,
     /// First-run setup open on this step, as a new user meets it at start-up.
     FirstRun(SetupStep),

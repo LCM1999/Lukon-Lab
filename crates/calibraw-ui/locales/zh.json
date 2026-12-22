@@ -874,6 +874,7 @@
   "Average a burst at the same exposure to reduce noise or blend motion into trails": "对相同曝光的连拍取平均，降低噪点或保留运动轨迹",
   "Mean stack": "平均堆栈",
   "Mean stacking failed": "平均堆栈合成失败",
+  "These frames moved too far to align automatically: {frames}. Turn off Auto-align and retry, or remove these frames.": "以下照片位移或缩放过大，无法自动对齐：{frames}。请关闭“自动对齐”后重试，或移除这些照片。",
   "Focus stack": "焦点堆栈",
   "Focus stacking failed": "焦点堆栈合成失败",
   "Fog": "雾",
