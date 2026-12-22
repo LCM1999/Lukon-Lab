@@ -137,21 +137,18 @@ fn run_desktop(args: Args) -> eframe::Result {
         .as_deref()
         .and_then(std::path::Path::parent)
         .map(|directory| directory.join("window.ron"));
-    // wgpu initializes every enabled backend before any adapter is chosen, and
-    // WGL initialization ends the process without an error on some drivers (seen
-    // on a Radeon 780M + RTX 4060 laptop). Windows needs no GL adapter to show the
-    // unsupported-driver notice: DX12 always offers WARP for processing.
-    #[cfg(target_os = "windows")]
-    if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup {
-        setup.instance_descriptor.backends =
-            eframe::wgpu::Backends::from_env().unwrap_or(eframe::wgpu::Backends::PRIMARY);
-    }
     options.viewport = eframe::egui::ViewportBuilder::default()
         .with_app_id(app_id())
         .with_inner_size([1280.0, 720.0])
         .with_maximized(true)
         .with_min_inner_size([480.0, 480.0])
         .with_icon(desktop_icon());
+    // wgpu initializes every enabled backend before any adapter is chosen, and
+    // WGL initialization ends the process without an error on some drivers (seen
+    // on a Radeon 780M + RTX 4060 laptop). Windows needs no GL adapter to show the
+    // unsupported-driver notice: DX12 always offers WARP for processing.
+    #[cfg(target_os = "windows")]
+    let _ = super::windows_presentation::configure(&mut options, graphics_backend);
 
     // macOS sends documents from the Finder or the Dock to the app delegate,
     // on a cold start before the window exists.

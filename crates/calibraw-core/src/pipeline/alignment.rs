@@ -86,6 +86,20 @@ impl Alignment {
     }
 }
 
+/// The estimated source position exceeds the movement allowed between overlapping
+/// photos of one static scene. The registration is rejected before it can warp frames
+/// to an unrelated or nonsensical alignment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameMovementTooLarge;
+
+impl std::fmt::Display for FrameMovementTooLarge {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Frame movement is too large to align")
+    }
+}
+
+impl std::error::Error for FrameMovementTooLarge {}
+
 /// A source frame registered to the reference.
 #[derive(Clone, Copy, Debug)]
 pub struct Registration {
@@ -428,7 +442,10 @@ impl AlignmentReference {
     /// less than 15% of the frame, corners less than a quarter of the long edge, and no
     /// part of the frame changes area by more than 1.5× (a few degrees of turn at the
     /// edge of an ultra-wide view).
-    fn ensure_plausible(&self, alignment: Alignment) -> Result<()> {
+    fn ensure_plausible(
+        &self,
+        alignment: Alignment,
+    ) -> std::result::Result<(), FrameMovementTooLarge> {
         let (w, h) = ((self.width - 1) as f32, (self.height - 1) as f32);
         let (cx, cy) = (w * 0.5, h * 0.5);
         let (x, y) = alignment.map(cx, cy);
@@ -442,8 +459,11 @@ impl AlignmentReference {
                     let area = alignment.area_scale(f64::from(px), f64::from(py));
                     (x - px).hypot(y - py) < 0.25 * long && (1.0 / 1.5..1.5).contains(&area)
                 });
-        ensure!(plausible, "Frame movement is too large to align");
-        Ok(())
+        if plausible {
+            Ok(())
+        } else {
+            Err(FrameMovementTooLarge)
+        }
     }
 }
 

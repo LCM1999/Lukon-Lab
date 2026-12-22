@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::{AiConsentAnswer, AiConsentCheck, AiConsentRequester, ErrorKind};
 use crate::i18n::{tr, tr_fmt};
-use crate::pipeline::{is_camera_raw_path, LoadedRaw};
+use crate::pipeline::{is_camera_raw_path, LoadedRaw, UnalignableFrames};
 use crate::services::ai_denoise::{install_ai_denoise, AiDenoiseStatus};
 use crate::ui::background_tasks::{BackgroundTaskId, BackgroundTaskView};
 use anyhow::{Context, Result};
@@ -460,7 +460,26 @@ fn start(
                     reduced,
                 })
             })()
-            .map_err(|error| format!("{error:#}"));
+            .map_err(|error| {
+                let Some(unalignable) = error.downcast_ref::<UnalignableFrames>() else {
+                    return format!("{error:#}");
+                };
+                let frames = unalignable
+                    .frames()
+                    .iter()
+                    .map(|path| {
+                        path.file_name()
+                            .unwrap_or_else(|| path.as_os_str())
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                tr_fmt(
+                    "These frames moved too far to align automatically: {frames}. Turn off Auto-align and retry, or remove these frames.",
+                    &[("frames", &frames)],
+                )
+            });
             for staged in &staged {
                 staged.cleanup();
             }

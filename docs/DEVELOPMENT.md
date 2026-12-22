@@ -26,13 +26,53 @@ export LD_LIBRARY_PATH="$HOME/.local/calibraw-libraw/lib"
 ```
 
 LibRaw's Nikon HE/HE* decoder (intoPIX TicoRAW, a patent-licensed codec) is
-never built: `scripts/build_libraw.sh`, the Android build and the Flatpak
-manifest compile `packaging/libraw/nikonhe-disabled.cpp` in its place, so those
-files fail to open with `RefusedFormat::NikonHighEfficiency`. HEIC/HEIF (HEVC)
-has no decoder and is not a recognised extension
-([README](../README.md#not-supported)). Keep the stub's functions in step with
-LibRaw's `nikonhe.cpp` when moving the pin; the Android build stops if
-`nikonhe.cpp` disappears.
+chosen at build time by the `LUKON_NIKON_HE` environment variable. It accepts
+only `disabled` and `upstream`; unset or empty means `disabled`, and any other
+value fails the build. With `disabled`,
+`packaging/libraw/nikonhe-disabled.cpp` is compiled in place of upstream's
+`src/decoders/nikonhe.cpp`: metadata and the embedded preview still open, and
+unpacking reports `RefusedFormat::NikonHighEfficiency`. With `upstream` the
+pinned archive's original decoder is compiled, so HE (compression 13) and HE*
+(14) go through LibRaw's normal single-channel `raw_image` path and the
+existing Bayer pipeline. This implementation is only for channels that have
+recorded technical and licensing acceptance; the public/default build stays
+disabled. HEIC/HEIF (HEVC) has no decoder and is not a recognised extension
+([README](../README.md#not-supported)).
+
+- `scripts/build_libraw.sh` (desktop releases), `scripts/lukon-windows.ps1`
+  (Windows x64 local MSVC), `scripts/lukon-android-raw.py` and
+  `scripts/lukon-lab.ps1` (Android ARM64 local), the Gradle `-DLUKON_NIKON_HE`
+  argument, the Android CMake source selection and the Flatpak manifest all
+  make the same choice. The Android Gradle path stages into
+  `android/native/libraw/<abi>/<mode>` and F-Droid explicitly fixes
+  `disabled`; never infer the mode from the `fdroid` Cargo feature. iOS stays
+  disabled. Flatpak keeps its existing stub replacement.
+- The archive is verified against `LIBRAW_ARCHIVE_SHA256` and extracted to the
+  clean `work/tools/LibRaw` tree. Upstream's `nikonhe.cpp` SHA-256 is
+  `146ef6730983a505d24a994c73a32958d55332ec51db634b7c4b2c1af5cc5df3`; the
+  disabled source's is
+  `ec9f63ddd83858ce2eb4c23b0feca3cd7514522ad5d4d920ed1a7397151f8650`.
+  Windows builds copy that tree into `work/tools/libraw-build/<mode>`;
+  Android local builds use `work/full/raw/<mode>`; Cargo output goes to
+  `target/nikon-he/<mode>` or `target/android-nikon-he/<mode>`. A mode switch
+  must never reuse the other mode's objects, static library or Cargo outputs.
+- After a successful native build the build system writes
+  `calibraw-nikon-he-build.txt` with the schema, mode, LibRaw revision, decoder
+  source digest and actual library digest. `calibraw-core/build.rs` reads that
+  record (watching it and the library), checks the digests and emits
+  `CALIBRAW_NIKON_HE_CAPABILITY`. A library found only through pkg-config has
+  no record and is `unknown` (development probing only). Both implementations
+  expose the same `nikon_he_load_raw()` name, so symbol or preview checks
+  cannot establish the capability.
+- `RefusedFormat::NikonHighEfficiency` is produced only when the verified build
+  mode is `disabled`, LibRaw chose `nikon_he_load_raw()` and `libraw_unpack`
+  returned `LIBRAW_UNSUPPORTED_FILE` (-2). Enabled or unknown builds report
+  the ordinary LibRaw error with camera, decoder and error code. Truncated,
+  corrupt, read and allocation errors keep LibRaw's original error and fallback
+  context. Do not merge all failures into the HE refusal.
+
+Keep the stub's functions in step with LibRaw's `nikonhe.cpp` when moving the
+pin; the Android build stops if `nikonhe.cpp` disappears.
 
 To move the pin, update `Cargo.toml`, `scripts/build_libraw.sh`,
 `android/app/src/main/cpp/CMakeLists.txt`, the Flatpak manifest and the
@@ -129,7 +169,7 @@ environment `cargo xtask build-android` uses:
 ```sh
 export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/28.2.13676358"
 host="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
-CALIBRAW_LIBRAW_ROOT="$PWD/android/native/libraw/arm64-v8a" \
+CALIBRAW_LIBRAW_ROOT="$PWD/android/native/libraw/arm64-v8a/disabled" \
 CALIBRAW_LENSFUN_ROOT="$PWD/android/native/lensfun/arm64-v8a" \
 ORT_LIB_LOCATION="$PWD/android/native/onnxruntime/arm64-v8a/lib" ORT_PREFER_DYNAMIC_LINK=1 \
 BINDGEN_EXTRA_CLANG_ARGS="--target=aarch64-linux-android26 --sysroot=$host/sysroot" \

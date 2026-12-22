@@ -19,6 +19,8 @@ mod wayland_activation;
 #[cfg(target_os = "linux")]
 mod wayland_pinch;
 mod window_state;
+#[cfg(target_os = "windows")]
+mod windows_presentation;
 
 pub(crate) use entry::main;
 pub(crate) use window_state::save_window_out_of_full_screen;

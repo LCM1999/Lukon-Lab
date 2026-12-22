@@ -21,6 +21,23 @@ use zip::ZipArchive;
 const ANDROID_64_BIT_ABIS: [&str; 1] = ["arm64-v8a"];
 const CARGO_NDK_VERSION: &str = "4.1.2";
 
+/// The Nikon HE/HE* decoder selected for local Android builds, from
+/// `LUKON_NIKON_HE` (default `disabled`). The CMake stage path and Gradle
+/// input carry the same mode.
+fn android_nikon_he_mode() -> Result<&'static str> {
+    match env::var("LUKON_NIKON_HE") {
+        Err(env::VarError::NotPresent) => Ok("disabled"),
+        Ok(value) if value.trim().is_empty() || value.trim() == "disabled" => Ok("disabled"),
+        Ok(value) if value.trim() == "upstream" => Ok("upstream"),
+        Ok(value) => Err(XtaskError::new(format!(
+            "LUKON_NIKON_HE must be 'disabled' or 'upstream' (got '{value}')"
+        ))),
+        Err(error) => Err(XtaskError::new(format!(
+            "could not read LUKON_NIKON_HE: {error}"
+        ))),
+    }
+}
+
 /// `cargo xtask build-android [ABI] [PROFILE] [--features LIST]`
 pub(crate) fn build_android(args: Vec<OsString>) -> Result<()> {
     command_build_android(parse_build_android_args(args)?)
@@ -405,6 +422,7 @@ fn run_gradle_android_native_dependencies(
 ) -> Result<()> {
     android_abi_config(abi, min_sdk)?;
     validate_android_profile(profile)?;
+    let nikon_he = android_nikon_he_mode()?;
     let gradlew = root.join(if cfg!(windows) {
         "gradlew.bat"
     } else {
@@ -419,6 +437,7 @@ fn run_gradle_android_native_dependencies(
     run_checked(
         Command::new(&gradlew)
             .current_dir(root)
+            .env("LUKON_NIKON_HE", nikon_he)
             .arg(task)
             .arg(format!("-PcalibrawAbis={abi}"))
             .arg("-PcalibrawBuildRust=false"),
@@ -438,10 +457,14 @@ fn command_build_android_dependency(
 ) -> Result<()> {
     let contract = load_build_contract()?;
     let root = workspace_root();
+    let nikon_he = android_nikon_he_mode()?;
     run_gradle_android_native_dependencies(&root, &args.abi, "release", contract.min_sdk)?;
     match dependency {
         AndroidDependency::LibRaw => {
-            let staged = root.join("android/native/libraw").join(&args.abi);
+            let staged = root
+                .join("android/native/libraw")
+                .join(&args.abi)
+                .join(nikon_he);
             require_file(&staged.join("include/libraw/libraw.h"))?;
             require_file(&staged.join("lib/libraw.a"))?;
             println!(
@@ -469,6 +492,7 @@ fn command_build_android_dependency(
 fn command_build_android(args: BuildAndroidArgs) -> Result<()> {
     let contract = load_build_contract()?;
     let root = workspace_root();
+    let nikon_he = android_nikon_he_mode()?;
     let (clang_target, cxx_triple) = android_abi_config(&args.abi, contract.min_sdk)?;
     validate_android_profile(&args.profile)?;
 
@@ -510,7 +534,10 @@ fn command_build_android(args: BuildAndroidArgs) -> Result<()> {
         run_gradle_android_native_dependencies(&root, &args.abi, &args.profile, contract.min_sdk)?;
     }
 
-    let libraw_root = root.join("android/native/libraw").join(&args.abi);
+    let libraw_root = root
+        .join("android/native/libraw")
+        .join(&args.abi)
+        .join(nikon_he);
     let lensfun_root = root.join("android/native/lensfun").join(&args.abi);
     // ONNX Runtime with WebGPU, which the native build compiles
     // (android/app/src/main/cpp/cmake/OnnxRuntime.cmake). ort-sys links it

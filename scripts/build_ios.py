@@ -210,6 +210,8 @@ def main():
         "LIBTOOLIZE": "glibtoolize",
         "PKG_CONFIG_PATH": "",
         "PKG_CONFIG_LIBDIR": str(prefix / "lib/pkgconfig"),
+        # iOS is explicitly outside the verified Nikon HE/HE* channels.
+        "LUKON_NIKON_HE": "disabled",
     })
     run([
         "bash", ROOT / "scripts/build_libraw.sh", prefix,

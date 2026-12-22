@@ -5,7 +5,7 @@
 use super::*;
 use anyhow::{ensure, Context, Result};
 use calibraw_core::pipeline::alignment::{
-    correct_lens_distortion, Alignment, AlignmentReference, Registration,
+    correct_lens_distortion, Alignment, AlignmentReference, FrameMovementTooLarge, Registration,
 };
 use image::ImageEncoder;
 use rayon::prelude::*;
@@ -135,6 +135,38 @@ pub struct MergeOptions {
     /// moving subjects do not ghost.
     pub reject_motion: bool,
 }
+
+/// Frames rejected by auto-alignment because their estimated movement was too large.
+///
+/// [`merge_sources`] keeps registering the remaining frames so the caller can name
+/// every source the user needs to remove or handle without alignment. The merge
+/// still fails; no output is produced when this error is returned.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnalignableFrames {
+    frames: Vec<PathBuf>,
+}
+
+impl UnalignableFrames {
+    /// The source files, sorted by path for a stable failure message.
+    pub fn frames(&self) -> &[PathBuf] {
+        &self.frames
+    }
+}
+
+impl std::fmt::Display for UnalignableFrames {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Frame movement is too large to auto-align: ")?;
+        for (index, path) in self.frames.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(", ")?;
+            }
+            write!(formatter, "{}", path.display())?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for UnalignableFrames {}
 
 impl Default for MergeOptions {
     fn default() -> Self {
@@ -318,6 +350,7 @@ pub(super) fn merge_sources(
     let mut developer =
         SourceDeveloper::new(device, queue, options, denoise, program_prewarm, rasters);
     let mut reference: Option<AlignmentReference> = None;
+    let mut unalignable = Vec::new();
     let first = sources.first().context("Nothing to merge")?;
     let (reference_exposure, reference_light) = (first.exposure, first.light);
     for (index, source) in sources.iter().enumerate() {
@@ -334,9 +367,19 @@ pub(super) fn merge_sources(
             _ if !options.align => unregistered,
             Some(reference) => {
                 ensure!(progress(format!("Aligning {step}")), "Merge cancelled");
-                reference
-                    .align(&developed.rgb, exposure)
-                    .with_context(|| format!("align {}", path.display()))?
+                match reference.align(&developed.rgb, exposure) {
+                    Ok(registration) => registration,
+                    Err(error) if error.downcast_ref::<FrameMovementTooLarge>().is_some() => {
+                        // Keep checking the other frames: the dialog must name
+                        // every source that cannot be auto-aligned, not just the
+                        // first one the processing order happened to reach.
+                        unalignable.push(path.to_path_buf());
+                        continue;
+                    }
+                    Err(error) => {
+                        return Err(error).with_context(|| format!("align {}", path.display()));
+                    }
+                }
             }
             None => {
                 ensure!(progress(format!("Aligning {step}")), "Merge cancelled");
@@ -361,6 +404,13 @@ pub(super) fn merge_sources(
                 registration,
             },
         )?;
+    }
+    if !unalignable.is_empty() {
+        unalignable.sort();
+        return Err(UnalignableFrames {
+            frames: unalignable,
+        }
+        .into());
     }
     developer.into_camera().context("Nothing to merge")
 }
