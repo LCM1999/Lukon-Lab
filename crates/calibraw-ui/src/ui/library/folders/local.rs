@@ -107,6 +107,7 @@ impl LibraryState {
                 if let Some(folder) = self.folder.as_mut() {
                     if let Ok(suffix) = folder.strip_prefix(&source) {
                         *folder = destination.join(suffix);
+                        self.inbox = None;
                         self.location = Some(folder.display().to_string());
                     }
                 }

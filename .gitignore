@@ -10,36 +10,62 @@ rustc-ice-*.txt
 *.apk
 *.apk.idsig
 *.aab
+*.apks
+*.hprof
 .gradle/
-android/.gradle/
+.kotlin/
 android/build/
 android/app/.cxx/
+android/app/.externalNativeBuild/
 android/app/build/
+android/app/release/
 android/app/src/main/assets/lensfun/
 android/app/src/main/jniLibs/
 android/native/
 local.properties
-android/local.properties
 
 # Local agent checkouts
 /.claude/worktrees/
 
 # IDE
 .idea/
-android.iml
+*.iml
+/.vscode/
+/.vs/
 
-# macOS Finder metadata
+# OS metadata
 .DS_Store
+Thumbs.db
+Desktop.ini
 
 # Local config
 .cargo/*
 !.cargo/config.toml
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+/.secrets/
+/.venv/
 
-# Local Android signing credentials
+# Signing material and local Play publishing credentials
 *.keystore
 *.keystore.base64
 *.jks
 *.jks.base64
+*.p12
+*.pfx
+*.dpapi
+*.pem
+*.key
+*.mobileprovision
+key.properties
+keystore.properties
+signing.properties
+service-account*.json
+play-service-account*.json
+google-services.json
 
 # Generated
 THIRD_PARTY_LICENSES.md
@@ -71,3 +97,29 @@ finding.md
 # Local icon drafts, never committed
 /icon-candidates/
 /icon-concepts/
+
+# Lukon Lab local SDKs, debug builds, private collaboration notes and captures
+/work/
+/docs/lukon-collaboration.md
+/captures/
+/exports/
+/samples/
+/screenshots/
+/logs/
+*.log
+*.onnx
+*.onnx.data
+
+# Camera originals and sidecars. Keep public format fixtures discoverable.
+*.[nN][eE][fF]
+*.[nN][rR][wW]
+*.[rR][wW]2
+*.[dD][nN][gG]
+*.[aA][rR][wW]
+*.[cC][rR][23]
+*.[rR][aA][fF]
+*.[oO][rR][fF]
+*.[rR][aA][wW]
+*.[xX][mM][pP]
+!/data/formats/**/*.[dD][nN][gG]
+!/data/formats/**/*.[xX][mM][pP]

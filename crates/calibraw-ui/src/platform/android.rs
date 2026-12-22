@@ -69,7 +69,7 @@ pub fn android_main(android_app: AndroidApp) {
     };
     let platform = AndroidPlatform::new(android_app);
     let result = eframe::run_native(
-        "CalibRaw",
+        "Lukon Lab",
         options,
         Box::new(move |cc| {
             // On the context rather than in an App, so the unsupported-GPU
@@ -469,6 +469,14 @@ impl Platform for AndroidPlatform {
         calibraw_ffi::clear_camera_profile_folder_picker_location(&self.app)
     }
 
+    fn camera_usb(&self, action: i32) -> Result<String, String> {
+        calibraw_ffi::camera_usb(&self.app, action)
+    }
+
+    fn camera_network(&self) -> Result<String, String> {
+        calibraw_ffi::camera_network(&self.app)
+    }
+
     fn library_location(&self) -> Result<String, String> {
         calibraw_ffi::library_location(&self.app)
     }
@@ -508,8 +516,12 @@ impl Platform for AndroidPlatform {
         calibraw_ffi::select_library_folder(&self.app, relative_path)
     }
 
-    fn open_link_folder_picker(&self) -> Result<(), String> {
-        calibraw_ffi::open_link_folder_picker(&self.app)
+    fn open_system_gallery(&self) -> Result<(), String> {
+        calibraw_ffi::open_system_gallery(&self.app)
+    }
+
+    fn open_link_folder_picker(&self, lumix: bool) -> Result<(), String> {
+        calibraw_ffi::open_link_folder_picker(&self.app, lumix)
     }
 
     fn take_link_folder_result(&self) -> Option<LinkFolderResult> {

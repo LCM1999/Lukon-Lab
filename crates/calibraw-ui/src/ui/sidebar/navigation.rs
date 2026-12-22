@@ -490,14 +490,7 @@ impl Sidebar {
                     Self::show_camera_match_card(ui, app, layout);
                 }
                 AdjustmentSection::ToneCurve => {
-                    changed |= Self::show_tone_curve(
-                        ui,
-                        &mut app.develop.exposure,
-                        &mut app.develop_ui.tone_curve_tab,
-                        &mut app.develop_ui.tone_curve_overlay.vertical,
-                        &mut app.develop_ui.copied_tone_curve,
-                        false,
-                    );
+                    changed |= Self::show_tone_curve(ui, app, false);
                 }
                 AdjustmentSection::Lut => Self::show_look_lut_card(ui, app, layout),
                 AdjustmentSection::Color => {
@@ -578,14 +571,7 @@ impl Sidebar {
                         changed |= Self::show_basic(ui, &mut app.develop.exposure, true);
                     }
                     DevelopCard::ToneCurve => {
-                        changed |= Self::show_tone_curve(
-                            ui,
-                            &mut app.develop.exposure,
-                            &mut app.develop_ui.tone_curve_tab,
-                            &mut app.develop_ui.tone_curve_overlay.sidebar,
-                            &mut app.develop_ui.copied_tone_curve,
-                            true,
-                        );
+                        changed |= Self::show_tone_curve(ui, app, true);
                     }
                     DevelopCard::Lut => Self::show_look_lut_card(ui, app, layout),
                     DevelopCard::Color => {
@@ -913,6 +899,7 @@ impl Sidebar {
                         on: app.develop.exposure.card_on(CardSwitch::Lut),
                         entries: app.luts.entries(),
                         can_import: app.luts.is_available(),
+                        downloading: app.luts.downloading(),
                         layout,
                     },
                 )
@@ -927,6 +914,7 @@ impl Sidebar {
         match response.action {
             Some(look_lut::LookLutAction::Select(id)) => app.select_look_lut(id),
             Some(look_lut::LookLutAction::Amount(amount)) => app.set_look_lut_amount(amount),
+            Some(look_lut::LookLutAction::Download(index)) => app.download_lut(index),
             Some(look_lut::LookLutAction::Import) => app.choose_lut_files_to_import(true),
             Some(look_lut::LookLutAction::Toggle) => {
                 let on = app.develop.exposure.card_on(CardSwitch::Lut);

@@ -2,6 +2,33 @@
 
 use super::*;
 
+pub fn camera_network(app: &AndroidApp) -> Result<String, String> {
+    with_storage_manager(app, |env, storage_manager| {
+        let value = env.call_method(
+            storage_manager,
+            jni::jni_str!("cameraNetwork"),
+            jni::jni_sig!(() -> JString),
+            &[],
+        )?;
+        java_string(env, value)
+    })
+    .map_err(|error| format!("Wi-Fi: {error:#}"))
+}
+
+/// Current USB session. 0 reads status, 1 starts and 2 cancels the worker.
+pub fn camera_usb(app: &AndroidApp, action: i32) -> Result<String, String> {
+    with_storage_manager(app, |env, storage_manager| {
+        let value = env.call_method(
+            storage_manager,
+            jni::jni_str!("cameraUsb"),
+            jni::jni_sig!((i32) -> JString),
+            &[JValue::Int(action)],
+        )?;
+        java_string(env, value)
+    })
+    .map_err(|error| format!("USB: {error:#}"))
+}
+
 pub fn library_location(app: &AndroidApp) -> Result<String, String> {
     with_storage_manager(app, |env, storage_manager| {
         let value = env.call_method(

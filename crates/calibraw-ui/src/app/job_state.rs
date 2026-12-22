@@ -210,6 +210,7 @@ pub(crate) struct AiState {
     /// (`CalibRawApp::ai_denoise_result_quality`).
     pub(super) denoise_run: Option<(u64, calibraw_ai::models::denoise::AiDenoiseQuality)>,
     pub(crate) scene_depth_quality: calibraw_ai::models::depth::SceneDepthQuality,
+    pub(crate) editor_adapter: Option<String>,
     pub(crate) gpu_acceleration: bool,
     /// Content results (AI masks, scene depth, range sources) were made from an
     /// image that has since changed. Persisted as `ai_masks_need_update`.

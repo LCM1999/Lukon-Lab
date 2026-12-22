@@ -414,6 +414,8 @@ mod inpainting;
 mod library_adjustments;
 mod library_review;
 mod luts;
+mod online_luts;
+pub(crate) use online_luts::ONLINE_LOOKS;
 mod manual_lens;
 mod presets;
 pub(crate) use library_adjustments::{

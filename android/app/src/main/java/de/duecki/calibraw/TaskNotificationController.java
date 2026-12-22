@@ -49,7 +49,7 @@ final class TaskNotificationController {
             boolean indeterminate,
             int queuedCount) {
         PendingUpdate update = new PendingUpdate(
-                safe(title, "CalibRaw task"),
+                safe(title, "Lukon Lab task"),
                 safe(phase, "Working…"),
                 detail == null ? "" : detail,
                 Math.max(0, Math.min(100, progressPercent)),
@@ -141,14 +141,14 @@ final class TaskNotificationController {
                 ? compactText
                 : compactText + "\n" + update.detail;
         String expandedText = detailText
-                + "\nKeep CalibRaw open in the foreground until this operation finishes. Leaving or closing the app may stop it.";
+                + "\nKeep Lukon Lab open in the foreground until this operation finishes. Leaving or closing the app may stop it.";
 
         Notification.Builder builder = new Notification.Builder(activity, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(update.title)
                 .setContentText(compactText)
                 .setStyle(new Notification.BigTextStyle().bigText(expandedText))
-                .setSubText("Keep CalibRaw open")
+                .setSubText("Keep Lukon Lab open")
                 .setContentIntent(contentIntent)
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setOnlyAlertOnce(true)

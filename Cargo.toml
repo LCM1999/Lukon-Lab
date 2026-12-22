@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/lukon-camera",
     "xtask",
     "crates/calibraw-core",
     "crates/calibraw-gpu",
@@ -10,6 +11,7 @@ members = [
     "crates/calibraw-cli",
 ]
 default-members = [
+    "crates/lukon-camera",
     "crates/calibraw-core",
     "crates/calibraw-gpu",
     "crates/calibraw-ai",
@@ -54,11 +56,12 @@ edition = "2021"
 rust-version = "1.95.0"
 authors = ["Duecki <calibraw@dueckis.de>"]
 license = "GPL-3.0-or-later"
-homepage = "https://calibraw.dueckis.de"
-repository = "https://github.com/Duecki1/CalibRaw"
+homepage = "https://github.com/LCM1999/Lukon-Lab"
+repository = "https://github.com/LCM1999/Lukon-Lab"
 readme = "README.md"
 
 [workspace.dependencies]
+lukon-camera = { path = "crates/lukon-camera" }
 moduwu-design = { version = "9.0.0", git = "https://github.com/Duecki1/Moduwu", rev = "c54efbc10915e2c8ad7f78090bdd8170d566bb31" }
 calibraw-core = { version = "1.6.1", path = "crates/calibraw-core" }
 calibraw-gpu = { version = "1.6.1", path = "crates/calibraw-gpu" }

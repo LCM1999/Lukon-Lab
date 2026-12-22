@@ -8,7 +8,8 @@ use anyhow::{Context, Result};
 use calibraw_ai::{AiDownloads, AiFeature};
 use calibraw_gpu::pipeline::panorama::ProjectionChoice;
 use calibraw_gpu::pipeline::{
-    merge_hdr_bracket, merge_panorama, stack_focus, MergeOptions, PanoramaOptions, SourceDenoiser,
+    merge_hdr_bracket, merge_panorama, stack_focus, stack_mean, MergeOptions, PanoramaOptions,
+    SourceDenoiser,
 };
 use std::fs::File;
 
@@ -16,6 +17,7 @@ use std::fs::File;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MergeKind {
     Hdr,
+    MeanStack,
     FocusStack,
     Panorama,
 }
@@ -24,6 +26,7 @@ impl MergeKind {
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::Hdr => tr("HDR merge"),
+            Self::MeanStack => tr("Mean stack"),
             Self::FocusStack => tr("Focus stack"),
             Self::Panorama => tr("Panorama"),
         }
@@ -32,6 +35,7 @@ impl MergeKind {
     pub(crate) fn error_kind(self) -> ErrorKind {
         match self {
             Self::Hdr => ErrorKind::HdrMerge,
+            Self::MeanStack => ErrorKind::MeanStack,
             Self::FocusStack => ErrorKind::FocusStack,
             Self::Panorama => ErrorKind::Panorama,
         }
@@ -41,6 +45,7 @@ impl MergeKind {
     fn file_suffix(self) -> &'static str {
         match self {
             Self::Hdr => "HDR",
+            Self::MeanStack => "Mean",
             Self::FocusStack => "FocusStack",
             Self::Panorama => "Pano",
         }
@@ -402,11 +407,13 @@ fn start(
                     .collect();
                 let saving = || report(tr("Saving TIFF…").to_owned());
                 let (name, locator, lens_corrected, reduced) = match kind {
-                    MergeKind::Hdr | MergeKind::FocusStack => {
+                    MergeKind::Hdr | MergeKind::FocusStack | MergeKind::MeanStack => {
                         let merged = if kind == MergeKind::Hdr {
                             merge_hdr_bracket(
                                 &device, &queue, &paths, options, denoise, prewarm, report,
                             )
+                        } else if kind == MergeKind::MeanStack {
+                            stack_mean(&device, &queue, &paths, options, denoise, prewarm, report)
                         } else {
                             stack_focus(&device, &queue, &paths, options, denoise, prewarm, report)
                         }?;

@@ -103,7 +103,7 @@ const fn theme(design: UiDesign, name: &'static str) -> Theme {
     }
 }
 
-const THEMES: [Theme; 9] = [
+const THEMES: [Theme; 10] = [
     theme(UiDesign::ObsidianBlue, "obsidian-blue"),
     theme(UiDesign::ObsidianRed, "obsidian-red"),
     Theme {
@@ -127,6 +127,11 @@ const THEMES: [Theme; 9] = [
         language: LanguageChoice::Japanese,
         coverage: Coverage::LibraryAndSettings,
         ..theme(UiDesign::ObsidianBlue, "obsidian-blue-ja")
+    },
+    Theme {
+        language: LanguageChoice::SimplifiedChinese,
+        coverage: Coverage::LibraryAndSettings,
+        ..theme(UiDesign::ObsidianBlue, "obsidian-blue-zh")
     },
 ];
 
@@ -229,6 +234,7 @@ enum Setup {
     /// A folder of generated photos open in the library, with the filmstrip
     /// open on one of them. Folders are a desktop library feature.
     PopulatedLibrary,
+    ShootInbox,
     /// A populated phone grid in selection mode.
     LibrarySelecting,
     SettingsPage(SettingsPage),
@@ -341,7 +347,7 @@ const fn case(name: &'static str, tab: AppTab, sidebar: SidebarTab) -> Case {
 
 /// Cases run in this order for each theme and size, so the cases that
 /// populate the library come last and the earlier ones see an empty one.
-const CASES: [Case; 89] = [
+const CASES: [Case; 90] = [
     case("presets-populated", AppTab::Develop, SidebarTab::Presets),
     Case {
         setup: Setup::PresetsEmpty,
@@ -604,6 +610,10 @@ const CASES: [Case; 89] = [
         )
     },
     Case {
+        setup: Setup::ShootInbox,
+        ..case("shoot-inbox", AppTab::Library, SidebarTab::Adjustments)
+    },
+    Case {
         setup: Setup::LibrarySelecting,
         ..case(
             "library-selecting",
@@ -802,6 +812,7 @@ impl Case {
             && match self.setup {
                 Setup::PopulatedLibrary => self.tab == AppTab::Library || caps.has_folders(),
                 Setup::LibrarySelecting => caps.has_media_library(),
+                Setup::ShootInbox => true,
                 Setup::SettingsPage(SettingsPage::Keyboard) => caps.is_desktop(),
                 Setup::SettingsPage(_) | Setup::SettingsSearch => true,
                 Setup::PortraitMenu | Setup::CompareOn | Setup::MaskCurve | Setup::MaskBrush => {
@@ -1311,7 +1322,7 @@ fn capture_review(root: &Path, output_dir: &Path) {
                         editor.name = "Evening light".to_owned();
                         editor.group = "Landscape".to_owned();
                     }
-                    Setup::PopulatedLibrary | Setup::LibrarySelecting => {
+                    Setup::PopulatedLibrary | Setup::LibrarySelecting | Setup::ShootInbox => {
                         app.develop.current_path = Some(library_photos[OPEN_LIBRARY_PHOTO].clone());
                         app.develop_ui.filmstrip_open = case.tab == AppTab::Develop;
                         let mut run_frame = |app: &mut CalibRawApp| {
@@ -1379,6 +1390,9 @@ fn capture_review(root: &Path, output_dir: &Path) {
                             && app.shell() == crate::ui::layout::Shell::Desktop
                         {
                             app.set_library_folder_sidebar_open(true);
+                        }
+                        if case.setup == Setup::ShootInbox {
+                            app.library.toggle_inbox();
                         }
                         if case.setup == Setup::LibrarySelecting {
                             app.library.begin_selection();
@@ -1582,7 +1596,7 @@ fn capture_review(root: &Path, output_dir: &Path) {
                 let settle_frames = match case.setup {
                     Setup::MaskPicker if !docked => SETTLE_FRAMES + 5,
                     Setup::PortraitMenu | Setup::MaskPicker => SETTLE_FRAMES + 2,
-                    Setup::PanelMenu | Setup::MaskMenu => SETTLE_FRAMES + 3,
+                    Setup::PanelMenu | Setup::MaskMenu | Setup::ShootInbox => SETTLE_FRAMES + 3,
                     Setup::MaskCurve | Setup::LightRays | Setup::Graphic(_) | Setup::GlowShape => {
                         SETTLE_FRAMES + 5
                     }
@@ -1648,7 +1662,8 @@ fn capture_review(root: &Path, output_dir: &Path) {
                 // the frame before.
                 let menu_case = matches!(case.setup, Setup::PanelMenu | Setup::MaskMenu);
                 // So do the tutorial and popup cases.
-                let reads_labels = menu_case || case.guide != Guide::None;
+                let reads_labels =
+                    menu_case || case.guide != Guide::None || case.setup == Setup::ShootInbox;
                 // The panel's header holds its ⋯, and a tutorial is about the
                 // panel, so the panel shows; an earlier case may have hidden
                 // it, and later ones find it as it was.
@@ -1676,6 +1691,12 @@ fn capture_review(root: &Path, output_dir: &Path) {
                     // margin; it has settled after two frames. The pointer
                     // then leaves, so nothing shows as hovered.
                     let events = match (case.setup, settle_frame) {
+                        (Setup::ShootInbox, 3) => {
+                            let connect = tr("Connect camera");
+                            tap(labelled_widget(accessible.as_ref(), connect, screen, false)
+                                .unwrap_or_else(|| panic!("{name}: {connect}")))
+                        }
+                        (Setup::ShootInbox, 4) => vec![egui::Event::PointerGone],
                         (Setup::PortraitMenu, 2) => {
                             let top_bar =
                                 crate::ui::develop_viewport::portrait_top_bar_height(&context);
@@ -1826,7 +1847,16 @@ fn capture_review(root: &Path, output_dir: &Path) {
                         // the tap waits for frame 3.
                         (Setup::PanelMenu, 3) => {
                             let more = tr("More actions");
-                            tap(labelled_widget(accessible.as_ref(), more, screen, false)
+                            // Scrolled sections may report bounds above the header
+                            // even when clipped. The panel's button ends the row.
+                            tap(labelled_widgets(accessible.as_ref(), more, screen, false)
+                                .max_by(|a, b| {
+                                    a.center()
+                                        .x
+                                        .total_cmp(&b.center().x)
+                                        .then_with(|| b.top().total_cmp(&a.top()))
+                                })
+                                .map(|rect| rect.center())
                                 .unwrap_or_else(|| panic!("{name}: a ⋯ button labelled {more}")))
                         }
                         // The first mask whose row or card shows whole.
@@ -2063,6 +2093,9 @@ fn capture_review(root: &Path, output_dir: &Path) {
                 for id in output.textures_delta.free.drain() {
                     renderer.free_texture(&id);
                 }
+                if case.setup == Setup::ShootInbox {
+                    app.library.toggle_inbox();
+                }
                 if case.setup == Setup::MaskStroke || matches!(case.guide, Guide::Popup { .. }) {
                     // Ends the stroke, which the next case starts without,
                     // and takes the pointer off the popup's control.
@@ -2204,19 +2237,29 @@ fn secondary_click(position: egui::Pos2) -> Vec<egui::Event> {
 /// The centre of the topmost widget in `update` whose accessible name is
 /// `label` and that shows on a `screen` of this size: its centre, or with
 /// `whole` all of it, a card a strip scrolled half out of view being covered
-/// at its edge. A panel's ⋯ ends its header, above those of its sections;
-/// a phone's top bar lets its last button reach into the window's margin.
+/// at its edge. A phone's top bar lets its last button reach into the window's margin.
 fn labelled_widget(
     update: Option<&egui::accesskit::TreeUpdate>,
     label: &str,
     screen: egui::Vec2,
     whole: bool,
 ) -> Option<egui::Pos2> {
+    labelled_widgets(update, label, screen, whole)
+        .min_by(|a, b| a.top().total_cmp(&b.top()))
+        .map(|rect| rect.center())
+}
+
+fn labelled_widgets<'a>(
+    update: Option<&'a egui::accesskit::TreeUpdate>,
+    label: &'a str,
+    screen: egui::Vec2,
+    whole: bool,
+) -> impl Iterator<Item = egui::Rect> + 'a {
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, screen);
-    update?
-        .nodes
-        .iter()
-        .filter(|(_, node)| node.label() == Some(label))
+    update
+        .into_iter()
+        .flat_map(|update| &update.nodes)
+        .filter(move |(_, node)| node.label() == Some(label))
         .filter_map(|(_, node)| node.bounds())
         .map(|bounds| {
             egui::Rect::from_min_max(
@@ -2224,15 +2267,13 @@ fn labelled_widget(
                 egui::pos2(bounds.x1 as f32, bounds.y1 as f32),
             )
         })
-        .filter(|rect| {
+        .filter(move |rect| {
             if whole {
                 screen.contains_rect(*rect)
             } else {
                 screen.contains(rect.center())
             }
         })
-        .min_by(|a, b| a.top().total_cmp(&b.top()))
-        .map(|rect| rect.center())
 }
 
 fn pointer_button(pos: egui::Pos2, pressed: bool) -> egui::Event {

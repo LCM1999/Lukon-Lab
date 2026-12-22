@@ -232,7 +232,7 @@ fn quality_details(
     };
     let reason = reason.and_then(|reason| match reason {
         CpuReason::CpuOnly => None,
-        CpuReason::Disabled => Some(tr("GPU AI is off").to_owned()),
+        CpuReason::Disabled => Some(tr("AI acceleration is off").to_owned()),
         CpuReason::Quarantined => Some(tr("GPU AI paused after a GPU failure").to_owned()),
         CpuReason::NoGpuBuild | CpuReason::NoGpuBackend => {
             Some(tr("no GPU support in the AI runtime").to_owned())
@@ -1440,7 +1440,7 @@ impl Settings {
     }
 
     fn show_updates_section(ui: &mut Ui, app: &mut CalibRawApp) {
-        ui.strong(format!("CalibRaw {}", env!("CARGO_PKG_VERSION")));
+        ui.strong(format!("Lukon Lab {}", env!("CARGO_PKG_VERSION")));
         if !GITHUB_UPDATE_CHECKS_AVAILABLE {
             ui.small(tr_fmt(
                 "Updates are delivered through {store}.",
@@ -1513,19 +1513,25 @@ impl Settings {
     }
 
     fn show_about_section(ui: &mut Ui, app: &mut CalibRawApp) {
-        ui.strong(format!("CalibRaw {}", env!("CARGO_PKG_VERSION")));
+        ui.strong(format!("Lukon Lab {}", env!("CARGO_PKG_VERSION")));
         moduwu_design::section_separator(ui);
         moduwu_design::strong_with_help(
             ui,
             tr("Legal & attributions"),
             tr("Adapted code, bundled data, native libraries, optional AI models, Rust crates, fonts, and icons retain their listed upstream terms and notices."),
         );
+        ui.label(tr("Built on the open-source RAW editor"));
+        ui.hyperlink_to("CalibRaw · Duecki & contributors", PROJECT_REPOSITORY);
         ui.label("Copyright (C) 2026 Duecki and CalibRaw contributors");
         ui.label(tr_fmt(
             "Licensed under {license}.",
             &[("license", &PROJECT_LICENSE_ID)],
         ));
-        ui.hyperlink_to(tr("Project source and license"), PROJECT_REPOSITORY);
+        ui.hyperlink_to("Lukon Lab · GitHub", PROJECT_REPOSITORY);
+        ui.hyperlink_to(
+            tr("Upstream source and license"),
+            "https://github.com/Duecki1/CalibRaw",
+        );
 
         moduwu_design::action_row(ui, |ui| {
             if moduwu_design::secondary_button(ui, tr("Copy all legal text"))

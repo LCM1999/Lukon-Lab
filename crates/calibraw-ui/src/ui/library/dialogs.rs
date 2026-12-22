@@ -373,13 +373,17 @@ pub(super) fn show_ai_mask_refresh_progress(
 /// Says what linking does before the system picker, which greys out the
 /// folders Android refuses without saying why.
 pub(super) fn show_link_folder_dialog(ui: &mut Ui, app: &mut CalibRawApp) {
-    if !app.library.media.link_dialog {
+    let Some(target) = app.library.media.link_dialog else {
         return;
-    }
+    };
     let mut action = moduwu_design::DialogAction::None;
-    moduwu_design::Dialog::new("library-link-folder-dialog", tr("Link a folder")).show_with_footer(
+    moduwu_design::Dialog::new("library-link-folder-dialog", if target==LinkTarget::Lumix {"LUMIX Lab"} else {tr("Link a folder")}).show_with_footer(
         ui.ctx(),
         |ui| {
+            if target==LinkTarget::Lumix {
+                ui.label(tr("Choose the album where LUMIX Lab saves photos. You only need to link it once."));
+                ui.add_space(moduwu_design::SPACE_SM);
+            }
             ui.label(tr("CalibRaw opens the photos in this folder where they are. Edits and ratings are saved next to them, so devices that sync the folder stay the same."));
             ui.add_space(moduwu_design::SPACE_SM);
             ui.label(tr("Android doesn't allow the top level of storage, Download or Android. Choose another folder or a subfolder."));
@@ -396,10 +400,10 @@ pub(super) fn show_link_folder_dialog(ui: &mut Ui, app: &mut CalibRawApp) {
         },
     );
     match action {
-        moduwu_design::DialogAction::Cancel => app.library.media.link_dialog = false,
+        moduwu_design::DialogAction::Cancel => app.library.media.link_dialog = None,
         moduwu_design::DialogAction::Confirm => {
-            app.library.media.link_dialog = false;
-            app.open_link_folder_picker();
+            app.library.media.link_dialog = None;
+            app.open_link_folder_picker(target == LinkTarget::Lumix);
         }
         moduwu_design::DialogAction::None => {}
     }

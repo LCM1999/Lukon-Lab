@@ -290,13 +290,17 @@ fn film_menu(ui: &mut Ui) -> Option<FilmSource> {
     chosen
 }
 
-/// HDR merge, focus stacking and panoramas, for two or more photos.
+/// Merges available for two or more photos.
 fn merge_menu(ui: &mut Ui) -> Option<super::MergeKind> {
     let mut chosen = None;
     for (kind, help) in [
         (
             super::MergeKind::Hdr,
             tr("Auto-align and merge RAW exposures into an editable 32-bit float TIFF"),
+        ),
+        (
+            super::MergeKind::MeanStack,
+            tr("Average a burst at the same exposure to reduce noise or blend motion into trails"),
         ),
         (
             super::MergeKind::FocusStack,
@@ -649,6 +653,7 @@ impl BarAction {
         if count >= 2 {
             actions.extend([
                 Self::Merge(super::MergeKind::Hdr),
+                Self::Merge(super::MergeKind::MeanStack),
                 Self::Merge(super::MergeKind::FocusStack),
                 Self::Merge(super::MergeKind::Panorama),
             ]);
@@ -669,6 +674,7 @@ impl BarAction {
         match self {
             Self::Export => Icon::Export,
             Self::Merge(super::MergeKind::Hdr) => Icon::Layers,
+            Self::Merge(super::MergeKind::MeanStack) => Icon::Film,
             Self::Merge(super::MergeKind::FocusStack) => Icon::FocusStack,
             Self::Merge(super::MergeKind::Panorama) => Icon::Panorama,
             Self::CopyAdjustments => Icon::Sliders,

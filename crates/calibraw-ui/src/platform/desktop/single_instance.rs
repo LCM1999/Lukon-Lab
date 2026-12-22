@@ -390,7 +390,7 @@ mod pipe {
         if unsafe { ProcessIdToSessionId(std::process::id(), &mut session) } == 0 {
             return Err(std::io::Error::last_os_error().to_string());
         }
-        Ok(format!(r"\\.\pipe\de.duecki.calibraw.open-{session}")
+        Ok(format!(r"\\.\pipe\app.lukon.lab.open-{session}")
             .encode_utf16()
             .chain([0])
             .collect())

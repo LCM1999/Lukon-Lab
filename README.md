@@ -1,299 +1,105 @@
 <div align="center">
-<img width="1920" height="1050" alt="image" src="https://github.com/user-attachments/assets/5db75716-05a4-4c1a-a55a-f6f25b64ab4c" />
-
-# CalibRaw
-
-**A free, open-source RAW photo editor for Linux, Android, Windows and macOS, with a complete photo-development workflow and AI tools that run locally.**
-
-[![Latest release](https://img.shields.io/github/v/release/Duecki1/CalibRaw?label=Download&color=brightgreen)](https://github.com/Duecki1/CalibRaw/releases/latest)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](COPYING)
-[![Language: Rust](https://img.shields.io/badge/Language-Rust_1.95+-orange.svg)](https://www.rust-lang.org/)
-[![Graphics: wgpu](https://img.shields.io/badge/Graphics-wgpu_%2F_WGSL-red.svg)](https://wgpu.rs/)
-[![Platform](https://img.shields.io/badge/Platform-Linux_%7C_Android_%7C_Windows_%7C_macOS-green.svg)](https://github.com/Duecki1/CalibRaw/releases/latest)
-
-[**Download**](#download) • [**Why CalibRaw**](#why-calibraw) • [**Features**](#key-features) • [**FAQ**](#faq) • [**Supported Formats**](#supported-formats) • [**Building**](#building-from-source)
-
-[**Website**](https://calibraw.dueckis.de) • [**Discord**](https://discord.gg/yrY3JDJKsr) • [**Instagram**](https://www.instagram.com/calib.raw/)
-
+  <img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="108" alt="Lukon Lab">
+  <h1>Lukon Lab</h1>
+  <p><strong>从快门到出片，在 Android 手机上收片、选片、显影和调色。</strong></p>
+  <p>An Android RAW editor for receiving, reviewing and developing camera originals.<br>Independent fork of <a href="https://github.com/Duecki1/CalibRaw">CalibRaw</a> · Android ARM64 · Windows preview · <a href="LICENSE">GPL-3.0-or-later</a></p>
+  <p><strong><a href="https://github.com/LCM1999/Lukon-Lab/releases/download/android-0.1.0/Lukon-Lab-0.1.0-arm64-v8a.apk">下载 Android APK · 0.1.0 预览版</a></strong> · <a href="https://github.com/LCM1999/Lukon-Lab/releases">版本说明与校验值</a></p>
+  <p><a href="#quick-start">快速开始</a> · <a href="#cameras">相机兼容性</a> · <a href="#build">从源码构建</a> · <a href="#license">许可与致谢</a></p>
 </div>
 
-<img width="1920" height="1050" alt="image" src="https://github.com/user-attachments/assets/37cadf19-a1a9-4d87-a767-213ccd1e9a89" />
+<p align="center">
+  <img src="docs/images/lukon/launch.png" width="30%" alt="Lukon Lab 启动页与 CalibRaw 致谢">
+  <img src="docs/images/lukon/z50ii-color.png" width="30%" alt="尼康 Z50II 无损 NEF 的色温和饱和度调整">
+  <img src="docs/images/lukon/s9-light.png" width="30%" alt="松下 S9 RW2 的曝光和高光调整">
+</p>
 
+<p align="center"><sub>Android 真机截图 · Nikon Z50II 与 Panasonic S9 照片来自 <a href="https://raw.pixls.us/">raw.pixls.us</a> 的 CC0 样片</sub></p>
 
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <strong>Library</strong><br />
-      <img width="100%" alt="Desktop library with folders, photo thumbnails and ratings" src="docs/images/demos/library.png" />
-    </td>
-    <td width="50%" align="center">
-      <strong>AI Masks</strong><br />
-      <img width="100%" alt="Animated demo of AI subject masking and separate subject and background adjustments" src="docs/images/demos/develop-masks-subject.gif" />
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <strong>Effects</strong><br />
-      <img width="100%" alt="Animated demo of fog amount, density and scene depth controls" src="docs/images/demos/develop-effects-fog.gif" />
-    </td>
-    <td width="50%" align="center">
-      <strong>Android</strong><br />
-      <img width="100%" alt="Android library, color controls and AI subject mask" src="docs/images/demos/mobile-combined-transparent.png" />
-    </td>
-  </tr>
-</table>
+**这是一个为尼康、松下双持用户定制化的CalibRaw版本，完全基于我个人的使用习惯打造。** 由于我非常喜欢Lumix Lab简单易行的移动式后期工作流，而Nikon又缺少符合我使用习惯的后期APP，因此我在大白龙（ChatGPT Astra）和大肥鱼（Deepseek Flash）的帮助下制作了 **Lukon Lab**。设计的主力工作平台是 Android，扩展了针对nikon z502的图传支持，以及一些LRC式的后期调色操作。Windows 版在CalibRaw的基础上进一步拓展了多帧合成功能。仓库提供源码，完整应用的安装标识为 `app.lukon.lab`。
 
-Edit RAW files with sliders, curves, color grading and masks. AI tools can select a subject or the sky, remove objects and denoise high-ISO photos. Everything runs **on your device**, without an account or subscription.
+## 拍摄工作流
 
----
+- **收片**　用尼康相机热点传入新照片，或监看已授权的文件夹。收片台可筛选本次新增的文件。
+- **选片**　先看 JPEG，选中后点「转选 RAW」。只有同一目录下存在唯一同名原片时才会切换。
+- **显影与调色**　调整曝光、白平衡和颜色。拖动曲线时可同时观察直方图。可导入 3D `.cube`，也可使用内置的 8 款 Lightframes LUT。
+- **合成与导出**　同曝光连拍可做[平均堆栈](docs/lukon-stack.md)。单张可按原尺寸导出 JPEG，Android 默认图片导出目录为 `Pictures/Lukon Lab`。
 
-## Download
+<a id="quick-start"></a>
+## 快速开始
 
-| Platform | Get it |
+**安装**　从 [GitHub Releases](https://github.com/LCM1999/Lukon-Lab/releases) 下载 ARM64 APK，或[从源码构建](#build)。预览版采用独立发布签名，无法直接覆盖同包名的调试版。请先备份应用内的原片和编辑记录，卸载会清除应用私有数据。
+
+**没有相机也可以试用。** 在图库中点「添加照片」导入一张无损压缩 NEF 或 RW2。打开原片，在「编辑 → 曲线」调整明暗，再选「导出 → JPEG → sRGB」。也可以通过「文件夹 → 系统图库」选择照片。
+
+**用 Nikon Z50II 自动收片**
+
+1. 在相机里将 RAW 录制设为「无损压缩」。进入「网络菜单 → 连接到 FTP 服务器」，创建直接连接。注意「连接至智能设备」是另一个入口。
+2. 手机加入机身热点。在 Lukon Lab 图库点相机图标，进入「收片台 → 相机热点」，按页面显示的手机 IP 和端口配置相机。
+3. 热点快捷模式使用普通 FTP、匿名登录、主文件夹和 PASV。开启自动上传，**关闭上传后删除**。保持应用在前台，试拍一张，再到「新到」查看。
+
+普通 FTP 明文传输。请只在自己控制的相机热点或可信专用网络中使用，保留存储卡原片。详见[相机连接与排错](docs/lukon-camera.md)和[收片台操作](docs/lukon-inbox.md)。
+
+<a id="cameras"></a>
+## 相机兼容性
+
+| 设备或场景 | 当前支持与验证范围 |
 | --- | --- |
-| **Linux** (x86_64 / ARM64) | [Flathub](https://flathub.org/en/apps/io.github.Duecki1.CalibRaw), or `.AppImage` or `.deb` (Debian 13+, Ubuntu 24.04+) from the [latest release](https://github.com/Duecki1/CalibRaw/releases/latest) |
-| **Android** (ARM64) | [Google Play](https://play.google.com/store/apps/details?id=de.duecki.calibraw), [F-Droid](https://f-droid.org/packages/de.duecki.calibraw/), or `.apk` from the [latest release](https://github.com/Duecki1/CalibRaw/releases/latest) |
-| **Windows** (x86_64 / ARM64) | Installer or portable `.zip` from the [latest release](https://github.com/Duecki1/CalibRaw/releases/latest) |
-| **macOS** (Apple Silicon / Intel) | `.zip` from the [latest release](https://github.com/Duecki1/CalibRaw/releases/latest) |
+| Nikon Z50II · Wi-Fi | 独立收片测试包在真机上完成了热点直连、新拍自动上传和重复文件处理。完整应用通过了手机本地 FTP 回环收片，尚待用机身复测整条流程。 |
+| Nikon Z50II · NEF | 公开无损压缩样片已在手机上完成显影、调色和 5600 × 3728 JPEG 导出。高效率和高效率★文件可接收，不能显影。 |
+| Panasonic LUMIX S 系 | 用厂商应用传片，在「文件夹 → LUMIX Lab」授权实际保存目录。尚未实现松下私有 Wi-Fi 直连。S9 的公开 RW2 样片已在手机上显影并导出 6016 × 4016 JPEG。 |
+| USB · MTP | 已接入 Android USB Host 与 MTP。机身兼容性和连接期间能否拍摄仍需实测。 |
 
-Once installed, CalibRaw appears in "Open with" for RAW, TIFF, JPEG and PNG
-files, and opens a photo chosen there in the window already running:
+<a id="not-supported"></a>
+**格式限制**　当前构建没有 Nikon HE / HE★ 和 HEIC / HEIF 解码器。看到内嵌 JPEG 预览不代表 RAW 能显影。建议先用一张照片测试完整流程。
 
-- **Linux:** Flatpak and `.deb` register it. An AppImage does once an
-  integration tool such as AppImageLauncher or Gear Lever installs its desktop
-  entry.
-- **Windows:** the installer registers it. The portable `.zip` registers
-  nothing; choose "Choose another app" and browse to `calibraw.exe`.
-- **macOS:** Finder's Open With lists the app.
+**GPU 与 AI**　编辑器使用 Vulkan。设置中的「将 GPU 用于 AI（实验性）」独立控制模型推理，可回退到 CPU。不同机型与模型的表现有差异，首次运行可能较慢。参见[实测数据与构建说明](docs/lukon.md)。
 
-AI models are downloaded once, on first use and only after you agree; they are verified by SHA-256 and then run offline.
+<a id="build"></a>
+## 从源码构建
 
-### Graphics requirements
+### Android ARM64
 
-CalibRaw processes photos on the GPU through Vulkan, Direct3D 12 or Metal. OpenGL is not supported: a GPU whose only driver is OpenGL cannot be used, and CalibRaw shows an "Unsupported graphics driver" notice instead of the editor.
+从仓库根目录运行。准备 Rust 1.95.0、JDK 17、Android SDK 36、Build Tools 35.0.0、NDK 28.2.13676358 和 CMake 3.22.1、4.1.2。先按 [Android 构建指南](docs/DEVELOPMENT.md#android-build--signing) 安装其余原生依赖，配置 Android SDK 路径。
 
-| Platform | Needs |
-| --- | --- |
-| **Linux** | A Vulkan driver. GPUs without one (for example Intel Haswell, whose Mesa Vulkan driver `hasvk` is not conformant and hidden) can run on the CPU with Mesa's software driver lavapipe (`mesa-vulkan-drivers` or `vulkan-swrast`), which is slow. |
-| **Android** | A Vulkan-capable GPU and driver. |
-| **Windows** | Direct3D 12 or Vulkan. Without either, Windows' software renderer (WARP) is used. |
-| **macOS** | Metal. |
-
-Where more than one graphics API works, such as Direct3D 12 and Vulkan on Windows, Settings > Interface > Graphics backend chooses one; it applies from the next start. `WGPU_BACKEND` (for example `vulkan`) limits which APIs CalibRaw may use and takes precedence.
-
----
-
-## Why CalibRaw
-
-- **Photo-development controls:** Light, Tone Curve, Color, Color Mixer, Color Grading, Detail, Optics, Effects and Masks panels, with a scene-referred pipeline, Sigmoid tone mapping and highlight recovery.
-- **Offline AI:** Subject, sky, depth and click-to-select object masks, AI Remove (Big-LaMa or optional FLUX on desktop) that blends its fill into your photo's grain, and Greycard denoise for Bayer and X-Trans RAWs.
-- **Native interface and GPU processing:** Written in Rust with `wgpu`, WGSL compute shaders and an `egui` interface.
-- **Android support:** The Android app uses the same engine and `.calibraw` sidecars as the desktop app, with layouts for touch controls.
-- **Broad camera support:** Opens RAW files supported by LibRaw and Rawler, covering a wide range of camera makers and models; see the linked support lists below.
-- **Fast library browsing:** Generates proxy-based previews and caches thumbnails and display metadata for quicker browsing.
-- **Library organization:** Filter photos by rating and pick/reject flags, and sort by file modification date, filename, file size, rating or flag.
-- **Effects with masks:** Apply depth-based fog and relighting, smoke, light rays, glow, halation, edge glow, neon and lens, motion, radial or tilt-shift blur to the whole photo or inside a mask.
-- **Edit Replay:** Export a 30 FPS MP4 showing your edit step by step for Reels, Shorts or before/after posts.
-
----
-
-## Key Features
-
-- **Rust & GPU Compute:** Built with `egui` and `wgpu`, with compute shaders for image processing.
-- **Color Grading & Point Color:** Sample colors directly with an eyedropper, fine-tune custom Hue, Saturation, and Luminance ranges, and preview affected areas with a live selection mask.
-- **Demosaicing:** Shader-based Bayer RCD, Fujifilm X-Trans (Markesteijn 3-pass), and Dual Demosaicing to reduce noise and artifacts in high-ISO images.
-- **Sigmoid Tone Mapping:** Smooth highlight roll-off inspired by modern scene-referred color workflows, paired with guided and LCh highlight recovery.
-- **Local AI Tools (Offline):** Subject, sky, depth and object masks, AI Denoise, and AI Remove.
-- **Android App:** An ARM64 NDK build with 16 KB memory page support, touch layouts, and MediaStore exporting.
-- **Non-Destructive Edits:** All sliders, curves, and masks are saved to lightweight `.calibraw` JSON sidecar files.
-- **Presets:** Save any combination of adjustment groups, masks and profile choices as a named preset, apply it in Develop or to a whole Library selection, and share it as a `.calibraw-preset` file. Imported `.xmp` presets stay as their source, so unsupported settings are kept for later versions; their tone curves, Point Color, lens corrections and Subject, Background, Sky, gradient and luminance-range masks are translated on load.
-- **LUTs:** Import `.cube` 3D LUTs and apply one per photo with an Amount slider. Batch exports can apply a preset and a LUT to every photo without changing their edits.
-- **Tiled Export & CLI:** Exports large RAW files in tiles to avoid GPU memory limits, plus a command-line tool for batch rendering.
-- **JPEG XL Export:** Exports lossless `.jxl` images at 8-bit or 16-bit precision, including EXIF metadata when enabled.
-- **Edit Replay:** Export a short 30 FPS MP4 that replays the current edit by category.
-
----
-
-## Tooling & Workflow
-
-### Color & Tone
-- **Point Color:** Sample a color in global or mask HSL controls, refine its Hue/Saturation/Luminance span, preview the selected range, and apply targeted shifts.
-- **8-Band Color Mixer:** Adjust Hue, Saturation, and Luminance across 8 individual color bands.
-- **Black & White:** Switch the Color panel to B&W and mix the grey from the photo's colors in the B&W Mix, globally or inside a mask, like a color filter on black-and-white film, then tone it with Color Grading.
-- **3-Way Color Grading:** Dedicated Shadows, Midtones, Highlights, and Global color wheels mapped through Oklab color space.
-- **Tone Curves:** Master curve applied to RGB with a hue lock, so contrast raises saturation, and individual Red, Green, and Blue splines with monotonic limits.
-- **Sigmoid Tone Mapping:** Provides smooth, film-like highlight compression without harsh clipping.
-
-### Demosaicing & Corrections
-- **Bayer RCD:** Directional interpolation for standard Bayer sensors.
-- **Fujifilm X-Trans:** Directional derivative and homogeneity demarcation pipeline for Fuji sensors.
-- **Dual Demosaicing:** Blends edge-preserving and smoothed passes to suppress chroma noise at high ISOs.
-- **Automatic Lens Correction:** Matches available camera and lens profiles through Lensfun and can automatically correct distortion, chromatic aberration and vignetting.
-- **Chromatic Aberration Removal:** Works with any lens, profiled or not. Measures how far red and blue sit from green across the frame and moves them back into place, then removes the purple, blue and green fringes that remain along high-contrast edges.
-- **HDR Merge:** Combine multiple bracketed RAW exposures into one extended-range image.
-- **Focus Stacking:** Combine RAW frames focused at different distances into one image that is sharp throughout.
-
-### Masking & AI
-- **Masks:** Brush, Linear Gradient, Radial Gradient, and Shape masks with independent curves and adjustments.
-- **AI Masks:** Subject and background (BiRefNet), sky (SkySeg U2Net), depth range (experimental; Distill-Any-Depth, with MoGe-2 normals and sky), click-to-select objects (SAM 2.1), and people with their face, skin, hair, clothes, lips, teeth or glasses on desktop (RF-DETR-Seg and Sapiens2, with BiRefNet outlines at High quality).
-- **AI Remove:** Big-LaMa is the default. On desktop, AI model quality also offers FLUX 512 and FLUX 1024. Both use a shared 4.35 GB download. Only selected pixels are filled, and the original photo supplies the grain.
-- **Clone & Heal:** Classic retouching brushes with aligned, fixed and registered source modes.
-- **AI Denoise:** Greycard works directly on Bayer and X-Trans sensor data. Choose Greycard Fast (default, 9.2 MB) or Greycard Best (37.8 MB) in Settings → AI → AI denoise quality. Saved results keep their pixels. To apply a different model to a photo, switch AI Denoise off and back on.
-- **Privacy:** Every model runs on your device. Models are downloaded only after you agree, and verified by SHA-256.
-
-### Creative Effects
-
-Apply effects to the whole photo or stack them on a local mask. The Effects card adds Glow, Halation, Grain and Vignette in one click; every effect is in the Add menu. Each card keeps its main controls visible, with optional details collapsed. Hide a card to compare, reset its settings, or remove it independently. While their card is open, Relight, Light Rays, Radial Blur, Tilt-Shift and Vignette also show controls on the photo: drag a light or center into place, and rotate or widen the Tilt-Shift focus band directly.
-
-- **Blur & Movement:** Soften distractions with Blur, shape bokeh with Lens Blur and keep a range of depths in focus, add directional trails with Motion Blur, zoom or spin with Radial Blur, or keep a band in focus with Tilt Shift. Feather the mask for a smooth transition.
-- **Glow & Light Rays:** Glow spreads colored light from bright pixels selected by the mask, as Bloom, Diffusion, Halation, Motion or Streak, as Star rays with 4, 6 or 8 points, or as Shapes: hearts, stars, sparkles, polygons, rings and circles around each light; Dispersion spreads red wider than blue, as diffraction does, and Split pulls the glow's red and blue apart, along a direction or outward from the center, while the photo stays in place; lower Core to keep a bright glow coloured instead of burning white. Turn on Self-illuminating to let the mask itself emit light, which Scene light lets fall on the surroundings, Fog and Smoke. Light Rays uses the mask to shape light shafts. Both can spread beyond the selection. Drag position pads to place a center or source; Precise position also lets you place a ray source beyond the image.
-- **Relight:** Add a light that shapes the scene in depth. Drag the light on the photo (or use the same position pad as Light Rays) and scroll over it to move it in front of or behind the subject, and let nearer objects cast soft shadows. Surfaces facing the light brighten most; Ambient light dims the existing light for a stronger key light. Scene depth is generated automatically.
-- **Edge Glow & Neon:** Trace image contours with colored outlines and halos. Both effects stay inside the mask; Neon's Original image control retains the photo behind the lines, and its Scene light lets the lines light their surroundings.
-- **Fog & Smoke:** Add atmospheric haze or textured plumes. Fog's Scene depth control builds haze with distance; turn it off for an even-distance veil. Light glow makes both glow around Relight, Light Rays, Glow and Neon lights; Image lights adds the photo's own lamps, signs and lit windows in their colours.
-- **Grain:** Add photographic texture with adjustable size, roughness, color, and seed. Use a local mask for selective grain or Fullscreen for a film finish.
-- **Halation:** Add warm halos around bright highlights, with radius, highlight threshold, and warmth controls. The halo appears only inside the mask, including light from nearby highlights outside it.
-- **Vignette:** Darken edges with negative amounts or brighten them with positive amounts. Adjust the falloff, shape, center, and highlight protection. Its center follows the cropped, rotated frame; the other position pads use the full image.
-- **Pixelate:** Turn selected areas into a mosaic with adjustable block size.
-- **Color Fringe:** Split edges into red, green and blue fringes, outward from the image center as a lens does (Lens) or along one direction (Shift). Prism spreads the three copies into a rainbow.
-
----
-
-## FAQ
-
-**How is CalibRaw different from darktable or RapidRAW?**
-All three are free. darktable offers detailed module-level control and a mature
-color pipeline. RapidRAW's editing workflow inspired CalibRaw.
-CalibRaw uses a native interface and GPU processing, with the same engine on desktop
-and Android. It includes offline AI, creative effects such as depth-aware fog and
-light rays, and Edit Replay videos.
-
-**Does any of my data leave my device?**
-No. Editing, AI masks, AI Remove and AI Denoise all run locally. CalibRaw only goes online to
-download AI models or the ONNX Runtime, and only after you agree.
-
-**Why is an export marked as AI-edited?**
-The EU AI Act (Article 50) requires a machine-readable mark on photos an AI tool changed
-substantially. When AI Remove fills a large part of the exported frame (one region of 2% or
-more, or larger regions adding up to 3%), CalibRaw writes the IPTC field `DigitalSourceType`
-with the value `compositeWithTrainedAlgorithmicMedia` into the export's XMP metadata, even with
-Keep metadata off. Nothing visible is added. Small fixes such as dust spots (regions under 0.3%
-of the frame) are not marked, and neither are Clone and Heal. The Remove and Export panels show
-"Marked as AI-edited" when an export will carry the mark.
-
-**Where does CalibRaw get the DCP profiles?**
-On start, CalibRaw tries to automatically detect DCP files on your machine (windows, macOS only).
-
-**Which cameras and files are supported?**
-Anything LibRaw or Rawler supports, as well as JPEG, PNG and TIFF; see [Supported Formats](#supported-formats).
-
----
-
-## Supported Formats
-
-### RAW
-
-CalibRaw uses **LibRaw (master at a9a14b1)** for broad camera compatibility, paired with **Rawler (0.8.0)** for DNG and JPEG-XL DNG streams. When LibRaw cannot open a camera RAW (for example a camera newer than its colour tables), CalibRaw retries it with Rawler. Together, they support RAW files from a wide range of camera models; check their maintained lists for specific compatibility.
-
-Nikon HE/HE\* RAWs are not supported; see [Not supported](#not-supported).
-
-Supported cameras: [LibRaw](https://www.libraw.org/supported-cameras) and [Rawler](https://github.com/dnglab/dnglab/blob/main/SUPPORTED_CAMERAS.md) (maintained by the dnglab project). Supported file extensions:
-
-```text
-.3fr   .ari   .arw   .bay   .bmq   .cap   .cine  .cr2   .cr3   .crw
-.cs1   .dc2   .dcr   .dcs   .dng   .drf   .eip   .erf   .fff   .gpr
-.iiq   .k25   .kc2   .kdc   .mdc   .mef   .mos   .mrw   .nef   .nefx
-.nrw   .obm   .orf   .pef   .ptx   .pxn   .qtk   .raf   .raw   .rdc
-.rw2   .rwl   .rwz   .sr2   .srf   .srw   .sti
-```
-
-### Rendered images
-
-JPEG, PNG and rendered TIFF files are edited with the same tools. They open looking exactly as captured, with embedded ICC profiles, Display P3 and EXIF orientation honored:
-
-```text
-.jpg   .jpeg  .jpe   .png   .tif   .tiff
-```
-
-When a camera saves RAW+JPEG, the Library shows each pair once, as the RAW. Turn this off under **Sort & filter → RAW + JPEG**.
-
-### Not supported
-
-Nikon HE/HE\* RAW (intoPIX TicoRAW) and HEIC/HEIF (HEVC) use patent-licensed codecs, so no build of CalibRaw decodes them. The Library does not list HEIC/HEIF files, and opening a Nikon HE/HE\* file shows a notice. Save Nikon RAWs as lossless compressed or uncompressed instead.
-
----
-
-## Architecture
-
-CalibRaw is structured as a modular Rust workspace:
-
-```text
-CalibRaw/
-├── crates/
-│   ├── calibraw-core/  # Color transforms, decoders (LibRaw/Rawler), metadata, sidecars
-│   ├── calibraw-gpu/   # wgpu pipelines, WGSL compute shaders, tiled renderer
-│   ├── calibraw-ai/    # ONNX Runtime models (BiRefNet, SAM 2.1, LaMa, Greycard)
-│   ├── calibraw-ui/    # egui/eframe interface for desktop and touch
-│   ├── calibraw-cli/   # Headless batch export CLI tool
-│   └── calibraw-ffi/   # Android JNI and NativeActivity bridge
-└── android/            # Android Gradle packaging
-```
-
-The reusable UI design library, [Moduwu Design](https://github.com/Duecki1/Moduwu),
-is fetched automatically by Cargo from a pinned GitHub commit. See
-[Development](docs/DEVELOPMENT.md#design-library-setup) for design-library development.
-
-### Headless CLI Export
-Batch rendering can be run directly from the terminal:
-
-```sh
-calibraw-develop-export --input photo.ARW --output photo.jxl
-```
-
----
-
-## Building from Source
-
-### Prerequisites
-- **Rust Toolchain:** 1.95.0 or newer
-- **System Dependencies:** `libclang`, `cmake`, `pkg-config`, and standard C/C++ build tools (for LibRaw and Lensfun)
-
-### Desktop (Linux / Windows / macOS)
-
-Cargo automatically downloads Moduwu Design from GitHub; no separate checkout
-is required.
-
-```sh
-git clone https://github.com/Duecki1/CalibRaw.git
-cd CalibRaw
-cargo run -p calibraw-ui --bin calibraw --release
-```
-
-For Linux sandbox builds, see the [local Flatpak workflow](docs/FLATPAK.md)
-for setup, debugging, installation, validation, and unpublished release staging.
-
-### Android (APK)
 ```sh
 rustup target add aarch64-linux-android
 cargo install cargo-ndk --version 4.1.2 --locked
-./gradlew assembleDebug
+./gradlew :app:assembleDebug -PcalibrawRustFeatures=fdroid
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
----
+首次 Gradle 构建会联网获取原生依赖，并从源码构建支持 WebGPU 的 ONNX Runtime。这里使用 `fdroid` 特性关闭指向 CalibRaw 的 GitHub 更新检查。调试包只适合开发测试。
 
-## Acknowledgments
+Windows 上的[本机打包脚本](scripts/lukon-lab.ps1)依赖预先准备的 `work/` 工具链与原生库，全新检出请使用上面的 Gradle 流程。
 
-CalibRaw's shaders and tools draw on work from these projects:
+### Windows x64
 
-- **[darktable](https://www.darktable.org/)**: Bayer RCD, X-Trans Markesteijn, LCh highlight recovery, the opposed estimate and segmentation-based chroma of guided highlight recovery, and Sigmoid tone mapping logic.
-- **[GIMP](https://www.gimp.org/) & [Ansel](https://ansel.photos/)**: Laplace inpainting foundations and color normalization references.
-- **[LibRaw](https://github.com/LibRaw/LibRaw), [Rawler](https://github.com/dnglab/dnglab), & [Lensfun](https://github.com/lensfun/lensfun)**: RAW decoding, DNG metadata extraction, and lens profile databases.
-- **[RapidRAW](https://github.com/CyberTimon/RapidRAW)**: Interface and workflow layout inspiration.
-- **[halation-dctl](https://github.com/hotgluebanjo/halation-dctl)**: Blur and frequency-separation approach behind the Halation effect.
+安装 Visual Studio C++ Build Tools、Windows SDK、Python 3、Rust 1.95.0 和 PowerShell 7，在仓库根目录运行。
 
-*See [Third-Party Notices](THIRD_PARTY_NOTICES.md) for complete licensing, attributions, and model sources.*
+```powershell
+pwsh -NoProfile -File .\scripts\lukon-windows.ps1
+.\target\debug\calibraw.exe
+```
 
----
+Windows 版保留上游内部可执行文件名。脚本还会构建用于解码检查和平均堆栈的 `lukon.exe`，以及独立 FTP 接收器 `lukon-receive.exe`。详见[开发说明](docs/lukon.md#构建)。
 
-## License
+## 反馈问题
 
-CalibRaw is free software licensed under the **GNU General Public License v3.0 or later** ([GPL-3.0-or-later](COPYING)).
+请说明相机型号与固件、手机型号与 Android 版本、RAW 压缩选项，以及问题发生在连接、传输、解码还是导出。附上最短复现步骤。请遮挡照片、Wi-Fi 密码、FTP 凭据和设备序列号。需要样片时，优先提供可公开使用的样片链接。
+
+<a id="license"></a>
+## 许可与致谢
+
+Lukon Lab 基于 [CalibRaw 1.6.1 · 8262d46](https://github.com/Duecki1/CalibRaw/tree/8262d46bfcab61515032fa3d36232fa9d93a8fdb) 独立开发。感谢 Duecki 和所有上游贡献者。
+
+> **Modification notice · 2026-12-22**
+>
+> Lukon Lab contributors modified CalibRaw to add camera transfer, an Android shooting inbox, JPEG-to-RAW selection, mean stacking, mobile editing tools and Lukon Lab branding.
+>
+> CalibRaw © 2026 Duecki and CalibRaw contributors. Lukon Lab is distributed under the GNU General Public License, version 3 or any later version, without warranty.
+
+本项目采用 **[GPL-3.0-or-later](LICENSE)**。保留上游打包流程使用的 [COPYING](COPYING)。第三方代码、模型、配置数据和 LUT 各自的来源与许可见[第三方声明](THIRD_PARTY_NOTICES.md)。分发二进制时请一并提供对应版本源码、构建说明和适用的许可声明。
+
+感谢 [LibRaw](https://github.com/LibRaw/LibRaw)、[Rawler](https://github.com/dnglab/dnglab)、[Lensfun](https://github.com/lensfun/lensfun)、[darktable](https://www.darktable.org/)、[GIMP](https://www.gimp.org/)、[Ansel](https://ansel.photos/)、[RapidRAW](https://github.com/CyberTimon/RapidRAW) 与 [halation-dctl](https://github.com/hotgluebanjo/halation-dctl) 对上游成像和编辑工具的贡献与启发。
+
+收片流程参考了 [ZTransfer](https://github.com/RealCaCl2/ZTransfer) 的使用方式，未引入其源码或素材。Lukon Lab 是独立社区项目，与 Nikon、Panasonic 及其官方应用没有隶属关系。

@@ -133,7 +133,7 @@ android {
     ndkVersion calibrawNdkVersion
 
     defaultConfig {
-        applicationId "de.duecki.calibraw"
+        applicationId "app.lukon.lab"
         minSdk calibrawMinSdk
         targetSdk calibrawTargetSdk
         versionCode calibrawVersionCode

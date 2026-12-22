@@ -8,7 +8,7 @@ impl CalibRawApp {
         if self.caps().has_folders() {
             self.open_desktop_file_dialog();
         } else {
-            self.open_platform_document_picker();
+            self.open_platform_document_picker(false);
         }
     }
 
@@ -75,7 +75,7 @@ impl CalibRawApp {
         }));
     }
 
-    fn open_platform_document_picker(&mut self) {
+    pub(crate) fn open_platform_document_picker(&mut self, gallery: bool) {
         if self.android_foreground_task_active() {
             self.ui.notice = Some(
                 tr("Wait for the current foreground operation to finish before opening another photo.")
@@ -97,7 +97,12 @@ impl CalibRawApp {
                 ]
             })
         });
-        match self.platform.open_raw_document_at(anchor) {
+        let result = if gallery {
+            self.platform.open_system_gallery()
+        } else {
+            self.platform.open_raw_document_at(anchor)
+        };
+        match result {
             Ok(()) => {
                 self.android.picker_pending = true;
                 self.ui.notice = None;
@@ -108,7 +113,7 @@ impl CalibRawApp {
     }
 
     /// Asks for a folder to link through the platform's folder picker.
-    pub(crate) fn open_link_folder_picker(&mut self) {
+    pub(crate) fn open_link_folder_picker(&mut self, lumix: bool) {
         if self.android_foreground_task_active() {
             self.ui.notice = Some(
                 tr("Wait for the current foreground operation to finish before linking a folder.")
@@ -120,7 +125,7 @@ impl CalibRawApp {
         if self.android.picker_pending {
             return;
         }
-        match self.platform.open_link_folder_picker() {
+        match self.platform.open_link_folder_picker(lumix) {
             Ok(()) => self.android.picker_pending = true,
             Err(error) => self.report_error(
                 ErrorKind::LinkedFolder,
@@ -135,6 +140,7 @@ impl CalibRawApp {
             match result {
                 crate::platform::LinkFolderResult::Linked { key } => {
                     self.library.reload_linked_folders();
+                    self.library.resume_inbox_after_link(&key);
                     self.select_android_library_root(key);
                     self.set_library_folder_sidebar_open(false);
                 }

@@ -105,7 +105,7 @@ final class ProfileImporter {
         File[] entries = canonicalFilesDirectory.listFiles();
         if (entries == null) {
             throw new IllegalStateException(
-                    "Could not list CalibRaw's private files directory");
+                    "Could not list Lukon Lab's private files directory");
         }
 
         Exception firstDeleteError = null;
@@ -359,7 +359,7 @@ final class ProfileImporter {
                 || mirror.getParentFile() == null
                 || !canonicalFilesDirectory.equals(mirror.getParentFile())) {
             throw new IllegalArgumentException(
-                    "Refusing to use a path outside CalibRaw camera-profile storage");
+                    "Refusing to use a path outside Lukon Lab camera-profile storage");
         }
         return mirror;
     }

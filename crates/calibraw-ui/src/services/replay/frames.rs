@@ -6,11 +6,12 @@ use image::{imageops::FilterType, ImageBuffer, Rgb};
 
 use crate::i18n::tr_fmt;
 
-pub(super) const BRAND_TITLE: &str = "CalibRaw";
+pub(super) const BRAND_TITLE: &str = "Lukon Lab";
 /// Video text stays English: the bitmap font has only the letters it uses.
 const BRAND_SUBTITLE: &str = "A fast, GPU-accelerated open source RAW editor.";
 
-const BRAND_ICON_PNG: &[u8] = include_bytes!("../../../../../packaging/icons/calibraw-256.png");
+const BRAND_ICON_PNG: &[u8] =
+    include_bytes!("../../../../../android/app/src/main/res/drawable-nodpi/lukon_lab.png");
 
 /// A developed edit state at replay resolution.
 pub(super) struct RenderedStill {

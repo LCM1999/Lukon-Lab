@@ -25,6 +25,7 @@ pub(crate) type LutChoice = Option<LutId>;
 
 #[derive(Default)]
 pub(crate) struct LutState {
+    pub(super) download: Option<super::online_luts::Download>,
     /// `None` without a writable app data folder, or when its LUT list could
     /// not be read (`failure`).
     library: Option<LutLibrary>,
@@ -108,6 +109,9 @@ impl LutState {
         }
     }
 
+    pub(crate) fn downloading(&self) -> bool {
+        self.download.is_some()
+    }
     pub(crate) fn is_available(&self) -> bool {
         self.library.is_some()
     }

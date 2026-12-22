@@ -27,6 +27,7 @@ flathub = []
 googleplay = []
 
 [dependencies]
+lukon-camera.workspace = true
 calibraw-ai.workspace = true
 calibraw-core.workspace = true
 calibraw-gpu.workspace = true
@@ -44,6 +45,7 @@ skrifa.workspace = true
 sys-locale.workspace = true
 tempfile.workspace = true
 ureq.workspace = true
+flate2.workspace = true
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 discord-rich-presence.workspace = true

@@ -127,7 +127,6 @@ impl Library {
             return;
         }
 
-        let mut open_asset: Option<LibraryAsset> = None;
         let mut opened_tile = None;
         let mut library_action = None;
 
@@ -143,6 +142,7 @@ impl Library {
         // header into a bar at the bottom, beside Add photos.
         let bottom_bar = caps.has_media_library() && narrow && phone;
         show_grid_header(ui, app, narrow, bottom_bar);
+        let mut open_asset = app.library.show_inbox(ui);
         app.library
             .follow_document(super::review::shown_document_id(app));
         let visible = app.library.visible_entry_indices();
@@ -215,6 +215,9 @@ impl Library {
             {
                 app.library.clear_search();
                 app.library.photo_filter = LibraryPhotoFilter::default();
+                if let Some(inbox) = &mut app.library.inbox {
+                    inbox.reset_filters();
+                }
             }
         } else {
             let clearance = if caps.has_media_library() && !app.library.is_selecting() {
@@ -451,7 +454,7 @@ fn add_photos_menu(response: &egui::Response, app: &mut CalibRawApp, frame: &efr
             .on_hover_text(tr("Edit photos where they are"))
             .clicked()
         {
-            app.library.media.link_dialog = true;
+            app.library.media.link_dialog = Some(LinkTarget::Folder);
             ui.close();
         }
     });
@@ -460,7 +463,7 @@ fn add_photos_menu(response: &egui::Response, app: &mut CalibRawApp, frame: &efr
 /// Narrowest desktop-shell top bar that holds the library's search and its
 /// Size and Sort & filter menus beside the tabs and the title; a narrower
 /// one leaves search and Sort & filter to a row above the grid.
-const NARROW_LIBRARY_TOOLBAR_WIDTH: f32 = 900.0;
+const NARROW_LIBRARY_TOOLBAR_WIDTH: f32 = 948.0;
 
 fn library_toolbar_narrow_id() -> egui::Id {
     egui::Id::new("library-toolbar-narrow")
@@ -512,6 +515,7 @@ impl Library {
         if refresh.clicked() {
             app.library.refresh(ui.ctx());
         }
+        show_inbox_button(ui, app, icon_edge);
         show_header_controls(ui, app, icon_edge, narrow, title_room);
     }
 }
@@ -642,6 +646,30 @@ fn show_grid_header(ui: &mut Ui, app: &mut CalibRawApp, narrow: bool, bottom_bar
     }
 }
 
+fn show_inbox_button(ui: &mut Ui, app: &mut CalibRawApp, icon_edge: egui::Vec2) {
+    if ui
+        .add_enabled_ui(
+            app.library.inbox.is_some()
+                || (app.library.catalog_ready
+                    && !app.library.scanning
+                    && app.library.location.is_some()),
+            |ui| {
+                moduwu_design::ghost_icon_toggle_button(
+                    ui,
+                    egui_phosphor::bold::CAMERA,
+                    app.library.inbox.is_some(),
+                    icon_edge,
+                    tr("Shoot inbox"),
+                )
+            },
+        )
+        .inner
+        .clicked()
+    {
+        app.library.toggle_inbox();
+    }
+}
+
 /// The first row of a phone's library header, with background tasks, and
 /// Settings in More.
 fn show_phone_header_row(ui: &mut Ui, app: &mut CalibRawApp, narrow: bool) {
@@ -661,6 +689,24 @@ fn show_phone_header_row(ui: &mut Ui, app: &mut CalibRawApp, narrow: bool) {
                 use egui_phosphor::bold;
                 use moduwu_design::MenuItem;
                 moduwu_design::menu_title(ui, tr("Library"));
+                let label = if app.library.inbox.is_some() {
+                    tr("Close shoot inbox")
+                } else {
+                    tr("Shoot inbox")
+                };
+                if ui
+                    .add_enabled(
+                        app.library.inbox.is_some()
+                            || (app.library.catalog_ready
+                                && !app.library.scanning
+                                && app.library.location.is_some()),
+                        MenuItem::new(label).icon(bold::CAMERA),
+                    )
+                    .clicked()
+                {
+                    app.library.toggle_inbox();
+                    ui.close();
+                }
                 if ui
                     .add_enabled(
                         app.library.location.is_some() && !app.library.scanning,
@@ -679,6 +725,7 @@ fn show_phone_header_row(ui: &mut Ui, app: &mut CalibRawApp, narrow: bool) {
                     ui.close();
                 }
             });
+            show_inbox_button(ui, app, toolbar_size);
             show_header_controls(ui, app, toolbar_size, narrow, 0.0);
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                 let text = egui::RichText::new(&title)

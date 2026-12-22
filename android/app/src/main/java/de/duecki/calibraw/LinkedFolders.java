@@ -36,12 +36,19 @@ final class LinkedFolders {
         this.pickerLocations = new PickerLocationStore(storage);
     }
 
-    Intent createPickerIntent() {
+    Intent createPickerIntent(boolean lumix) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(ACCESS
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         Uri initialUri = pickerLocations.readContentUri(PICKER_URI_KEY);
+        // A best-effort starting point, never a grant. The album name and
+        // storage volume depend on the manufacturer's app and device.
+        // https://developer.android.com/training/data-storage/shared/documents-files
+        if (lumix) {
+            initialUri = DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents", "primary:Pictures");
+        }
         if (initialUri != null) {
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri);
         }
@@ -49,7 +56,7 @@ final class LinkedFolders {
     }
 
     /** Keeps access to the picked tree and returns its key. Reaches storage. */
-    String link(Uri treeUri) throws Exception {
+    String link(Uri treeUri, boolean lumix) throws Exception {
         String key = keyOf(treeUri);
         boolean wasLinked = isGranted(key);
         storage.getContentResolver().takePersistableUriPermission(treeUri, ACCESS);
@@ -59,9 +66,11 @@ final class LinkedFolders {
             // Edits are saved beside the photos, so a folder that takes no new files cannot work.
             if (!root.supportsCreate) {
                 throw new IllegalArgumentException(
-                        "CalibRaw cannot save edits in this folder. Choose one it can write to.");
+                        "Lukon Lab cannot save edits in this folder. Choose one it can write to.");
             }
-            labels().edit().putString(key, root.label).apply();
+            String label = lumix && !root.label.equalsIgnoreCase("LUMIX Lab")
+                    ? "LUMIX Lab · " + root.label : root.label;
+            labels().edit().putString(key, label).apply();
             // The picker opens where a document is, so it is given the folder, not the tree.
             pickerLocations.writeContentUri(PICKER_URI_KEY, root.document);
             linked = true;

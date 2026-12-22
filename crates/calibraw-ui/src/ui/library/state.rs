@@ -129,7 +129,8 @@ impl LibraryState {
                 root,
                 linked_folders,
                 unavailable_roots: HashSet::new(),
-                link_dialog: false,
+                resume_inbox: None,
+                link_dialog: None,
                 unlink_dialog: None,
                 pending_error,
                 tree_walk: None,
@@ -189,6 +190,7 @@ impl LibraryState {
             photo_filter: LibraryPhotoFilter::default(),
             stack_raw_companions,
             raw_companions: RawCompanions::default(),
+            inbox: None,
             selection: LibrarySelection::default(),
             grid_anchor: GridAnchor::default(),
             reviews: ReviewWriter::default(),
@@ -268,7 +270,7 @@ impl LibraryState {
             || self.folder_name_dialog.is_some()
             || self.folder_delete_confirmation.is_some()
             || self.media.folder_name_dialog.is_some()
-            || self.media.link_dialog
+            || self.media.link_dialog.is_some()
             || self.media.unlink_dialog.is_some()
     }
 
@@ -304,7 +306,11 @@ impl LibraryState {
                     && self
                         .photo_filter
                         .matches(entry.review(), entry.asset.metadata.edited)
-                    && !self.hides_raw_companion(&entry.asset.id))
+                    && !self.hides_raw_companion(&entry.asset.id)
+                    && self
+                        .inbox
+                        .as_ref()
+                        .is_none_or(|inbox| inbox.includes(&entry.asset)))
                 .then_some(index)
             })
             .collect()
@@ -384,7 +390,7 @@ impl LibraryState {
     }
 
     pub(super) fn hides_raw_companion(&self, asset: &LibraryAssetId) -> bool {
-        self.stack_raw_companions && self.raw_companions.is_companion(asset)
+        self.inbox.is_none() && self.stack_raw_companions && self.raw_companions.is_companion(asset)
     }
 
     /// Rendered formats stacked under the RAW `asset`, for its hover details.
@@ -392,7 +398,7 @@ impl LibraryState {
         &self,
         asset: &LibraryAssetId,
     ) -> &[crate::pipeline::RenderedImageFormat] {
-        if self.stack_raw_companions {
+        if self.inbox.is_none() && self.stack_raw_companions {
             self.raw_companions.paired_formats(asset)
         } else {
             &[]
@@ -448,6 +454,7 @@ impl LibraryState {
         let rescan = self.view.include_subfolders != view.include_subfolders;
         self.view = view;
         if rescan && self.location.is_some() {
+            self.inbox = None;
             self.rescan(context);
         }
         true
@@ -468,6 +475,7 @@ impl LibraryState {
 
     /// Empties the grid for another folder until its scan arrives.
     pub(super) fn reset_folder_contents(&mut self) {
+        self.inbox = None;
         self.entries.clear();
         self.entry_indices.clear();
         self.reset_selection();

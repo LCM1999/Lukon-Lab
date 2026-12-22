@@ -325,6 +325,7 @@ impl Sidebar {
             selected_tab,
             32.0,
             CurveOverlay {
+                histogram: None,
                 enabled: overlay,
                 region: Self::photo_overlay_region(ui.ctx()),
             },

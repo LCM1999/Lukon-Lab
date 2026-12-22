@@ -2,8 +2,7 @@ use super::*;
 use crate::app::LensMode;
 use crate::i18n::{tr, tr_fmt};
 use crate::pipeline::{
-    effect_params, CardSwitch, PointCurve, SharpenMethod, Treatment, MAX_CAPTURE_RADIUS,
-    MIN_CAPTURE_RADIUS,
+    effect_params, CardSwitch, SharpenMethod, Treatment, MAX_CAPTURE_RADIUS, MIN_CAPTURE_RADIUS,
 };
 
 const LENS_CARD_TITLE: &str = "Lens Corrections";
@@ -341,14 +340,17 @@ impl Sidebar {
     /// `copied`: the session's copied curve, which the card's ⋯ menu takes
     /// from the shown channel and pastes on it
     /// ([`tone_curve_clipboard_items`]).
-    pub(super) fn show_tone_curve(
-        ui: &mut Ui,
-        exposure: &mut ExposureParams,
-        selected_tab: &mut ToneCurveTab,
-        overlay: &mut bool,
-        copied: &mut Option<PointCurve>,
-        foldable: bool,
-    ) -> bool {
+    pub(super) fn show_tone_curve(ui: &mut Ui, app: &mut CalibRawApp, foldable: bool) -> bool {
+        let data = app.preview.current_histogram(app.develop.geometry);
+        let mut visible = false;
+        let exposure = &mut app.develop.exposure;
+        let selected_tab = &mut app.develop_ui.tone_curve_tab;
+        let copied = &mut app.develop_ui.copied_tone_curve;
+        let overlay = if foldable {
+            &mut app.develop_ui.tone_curve_overlay.sidebar
+        } else {
+            &mut app.develop_ui.tone_curve_overlay.vertical
+        };
         let mut changed = false;
         let card = adjustment_cards::PhotoCard::group(AdjustmentGroup::ToneCurve);
         let tab = *selected_tab;
@@ -378,12 +380,17 @@ impl Sidebar {
                     selected_tab,
                     4.0,
                     CurveOverlay {
+                        histogram: Some(crate::ui::components::tone_curve_editor::CurveHistogram {
+                            data,
+                            visible: &mut visible,
+                        }),
                         enabled: overlay,
                         region: Self::photo_overlay_region(ui.ctx()),
                     },
                 );
             },
         );
+        app.preview.histogram.visible_this_frame |= visible;
         if let Some(copied) = copied.filter(|_| paste) {
             changed |= paste_tone_curve(ToneCurveChannels::of_photo(exposure), tab, copied);
         }

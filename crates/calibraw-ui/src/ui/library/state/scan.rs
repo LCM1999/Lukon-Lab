@@ -481,9 +481,10 @@ impl LibraryState {
                         })
                         .collect();
                     self.sort_entries();
-                    self.forget_missing_selection();
                     self.scanning = false;
                     self.catalog_ready = true;
+                    self.inbox_catalog_ready();
+                    self.forget_missing_selection();
                     self.thumbnail_progress
                         .begin(generation, self.entries.len());
                     self.status = catalog_status(warning_count, truncated);

@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 mod actions;
 mod adjustments;
 mod badges;
+mod camera;
 mod catalog;
 mod clipboard;
 mod companions;
@@ -31,6 +32,7 @@ mod export;
 mod filter;
 mod folders;
 mod hover;
+mod inbox;
 mod keys;
 mod local;
 mod media_library;
@@ -42,6 +44,7 @@ pub(crate) use state::LibraryPreferences;
 mod storage;
 mod thumbnails;
 mod view;
+mod watch;
 use hover::thumbnail_hover_overlay;
 pub(crate) use review::{
     current_photo_asset, paint_review_badge, show_current_photo_review,
@@ -942,6 +945,12 @@ struct AndroidLibraryFolderNameDialog {
     focus_requested: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkTarget {
+    Folder,
+    Lumix,
+}
+
 /// The media library's folders; empty where storage is folders.
 #[derive(Default)]
 struct MediaLibraryState {
@@ -956,7 +965,8 @@ struct MediaLibraryState {
     linked_folders: Vec<crate::platform::LinkedFolder>,
     /// Linked folders whose last scan failed.
     unavailable_roots: HashSet<String>,
-    link_dialog: bool,
+    resume_inbox: Option<String>,
+    link_dialog: Option<LinkTarget>,
     unlink_dialog: Option<crate::platform::LinkedFolder>,
     /// A failure the app shows in its error dialog on the next frame.
     pending_error: Option<String>,
@@ -1005,6 +1015,8 @@ enum AndroidLibraryFolderUiAction {
     New(String),
     Refresh,
     Link,
+    Lumix,
+    Gallery,
     Unlink(crate::platform::LinkedFolder),
 }
 
@@ -1076,6 +1088,7 @@ pub(crate) struct LibraryState {
     /// Show RAW+JPEG pairs once, as the RAW. Rebuilt with the entry indices.
     stack_raw_companions: bool,
     raw_companions: RawCompanions,
+    inbox: Option<inbox::Inbox>,
     selection: state::LibrarySelection,
     grid_anchor: state::GridAnchor,
     reviews: state::ReviewWriter,

@@ -8,7 +8,7 @@ use std::io::{Cursor, Write};
 use std::path::Path;
 
 /// `cargo xtask icons`: renders every packaged icon from
-/// `packaging/icons/CalibRawIcon.png`.
+/// `android/app/src/main/res/drawable-nodpi/lukon_lab.png`.
 pub(crate) fn command_icons() -> Result<()> {
     let source = load_icon_source()?;
     let output = workspace_root().join("packaging/icons");
@@ -25,7 +25,7 @@ pub(crate) fn command_icons() -> Result<()> {
 }
 
 fn load_icon_source() -> Result<RgbaImage> {
-    let path = workspace_root().join("packaging/icons/CalibRawIcon.png");
+    let path = workspace_root().join("android/app/src/main/res/drawable-nodpi/lukon_lab.png");
     let image = image::open(&path)
         .map_err(|error| XtaskError::new(format!("cannot open {}: {error}", path.display())))?
         .into_rgba8();
@@ -41,6 +41,29 @@ fn load_icon_source() -> Result<RgbaImage> {
 
 fn render_icon(source: &RgbaImage, edge: u32) -> RgbaImage {
     image::imageops::resize(source, edge, edge, FilterType::Lanczos3)
+}
+
+// Some launchers report a square framework mask and draw the entire bitmap.
+// Match the 170 px visible face in a 190 px cell on the HONOR test device.
+fn rounded_launcher(source: &RgbaImage) -> RgbaImage {
+    const EDGE: u32 = 192; // 48 dp at xxxhdpi
+    const PAD: u32 = 10;
+    const FACE: u32 = EDGE - 2 * PAD;
+    let mut icon = RgbaImage::new(EDGE, EDGE);
+    let face = render_icon(source, FACE);
+    let radius = FACE as f32 * 0.29;
+    let inset = FACE as f32 / 2.0 - radius;
+    let corner = |p: u32| {
+        let offset = (p as f32 + 0.5 - FACE as f32 / 2.0).abs();
+        (offset - inset).max(0.0)
+    };
+    for (x, y, pixel) in face.enumerate_pixels() {
+        let mut color = *pixel;
+        let coverage = (radius + 0.5 - corner(x).hypot(corner(y))).clamp(0.0, 1.0);
+        color[3] = (f32::from(color[3]) * coverage).round() as u8;
+        icon.put_pixel(x + PAD, y + PAD, color);
+    }
+    icon
 }
 
 fn encode_png(image: RgbaImage) -> Result<Vec<u8>> {
@@ -81,10 +104,13 @@ fn write_ico(path: &Path, source: &RgbaImage) -> Result<()> {
 
 fn write_android_launcher_icons(source: &RgbaImage) -> Result<()> {
     let root = workspace_root();
-    let mipmap = root.join("android/app/src/main/res/mipmap-anydpi");
+    // A bitmap tagged anydpi can be downsampled to a few pixels (65534 dpi).
+    // Reserve anydpi for the XML adaptive icons.
+    let mipmap = root.join("android/app/src/main/res/mipmap-xxxhdpi");
     fs::create_dir_all(&mipmap)?;
+    let rounded = DynamicImage::ImageRgba8(rounded_launcher(source));
     for name in ["ic_launcher.png", "ic_launcher_round.png"] {
-        DynamicImage::ImageRgba8(source.clone())
+        rounded
             .save_with_format(mipmap.join(name), ImageFormat::Png)
             .map_err(|error| XtaskError::new(format!("cannot write Android {name}: {error}")))?;
     }
@@ -100,18 +126,8 @@ fn write_android_launcher_icons(source: &RgbaImage) -> Result<()> {
         }
     }
 
-    let mut cutout = source.clone();
-    for pixel in cutout.pixels_mut() {
-        if pixel[0] == 255 && pixel[1] == 255 && pixel[2] == 255 && pixel[3] == 255 {
-            pixel[3] = 0;
-        }
-    }
-    let foreground_edge = (source.width() * 66 / 100).max(1);
-    let scaled = render_icon(&cutout, foreground_edge);
-    let mut foreground = RgbaImage::new(source.width(), source.height());
-    let offset = i64::from((source.width() - foreground_edge) / 2);
-    image::imageops::overlay(&mut foreground, &scaled, offset, offset);
-
+    // The new artwork is full bleed. White pixels are the wordmark.
+    let foreground = render_icon(source, 432);
     let drawable = root.join("android/app/src/main/res/drawable-nodpi");
     fs::create_dir_all(&drawable)?;
     DynamicImage::ImageRgba8(foreground)

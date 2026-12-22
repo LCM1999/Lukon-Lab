@@ -3,7 +3,7 @@ use crate::pipeline::{LoadedRaw, RawDisplayMetadata};
 use std::path::Path;
 use std::time::SystemTime;
 
-pub(crate) const DEFAULT_EXPORT_NAME_TEMPLATE: &str = "{OriginalName}-CalibRaw";
+pub(crate) const DEFAULT_EXPORT_NAME_TEMPLATE: &str = "{OriginalName}-Lukon";
 pub(crate) const MAX_EXPORT_NAME_TEMPLATE_CHARS: usize = 200;
 
 #[derive(Clone, Debug)]

@@ -1,0 +1,25 @@
+[package]
+name = "lukon-camera"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+getrandom = "0.3.4"
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_Networking_WinSock"] }
+
+[[bin]]
+name = "lukon-receive"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "android")'.dev-dependencies]
+jni.workspace = true
+
+[[example]]
+name = "lukon_phone"
+crate-type = ["cdylib"]

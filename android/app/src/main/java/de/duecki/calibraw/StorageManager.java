@@ -102,6 +102,7 @@ final class StorageManager {
     private final ThumbnailCache thumbnailCache;
     private final PickerLocationStore pickerLocations;
     private final FileLibraryStore fileStore;
+    private final CameraUsb camera;
     private final LinkedFolders linkedFolders;
     private volatile Selection selection;
     /** What the last listing read; null before the first. */
@@ -119,6 +120,7 @@ final class StorageManager {
         this.thumbnailCache = new ThumbnailCache(storage);
         this.pickerLocations = new PickerLocationStore(storage);
         this.fileStore = new FileLibraryStore(storage);
+        this.camera = new CameraUsb(storage);
         this.linkedFolders = new LinkedFolders(storage);
         this.selection = new Selection(fileStore, "");
     }
@@ -142,7 +144,7 @@ final class StorageManager {
 
     /**
      * Whether exports of a photo can be saved beside it: {@link #PHOTO_FOLDER_WRITABLE} in its
-     * linked folder, {@link #PHOTO_IN_APP_LIBRARY} not, as CalibRaw's library is hidden from
+     * linked folder, {@link #PHOTO_IN_APP_LIBRARY} not, as Lukon Lab's library is hidden from
      * galleries, and {@link #PHOTO_FOLDER_NOT_LINKED} not, as its folder is no longer linked.
      * Reaches no provider.
      */
@@ -159,11 +161,16 @@ final class StorageManager {
         return PHOTO_FOLDER_WRITABLE;
     }
 
-    Intent createLinkFolderPickerIntent() {
-        return linkedFolders.createPickerIntent();
+    private boolean linkingLumix;
+
+    Intent createLinkFolderPickerIntent(boolean lumix) {
+        linkingLumix = lumix;
+        return linkedFolders.createPickerIntent(lumix);
     }
 
     void handleLinkFolderResult(int resultCode, Intent data) {
+        boolean lumix = linkingLumix;
+        linkingLumix = false;
         if (resultCode != CalibRawActivity.RESULT_OK || data == null || data.getData() == null) {
             callbacks.onFolderLinked("", "");
             return;
@@ -171,7 +178,7 @@ final class StorageManager {
         Uri treeUri = data.getData();
         new Thread(() -> {
             try {
-                callbacks.onFolderLinked(linkedFolders.link(treeUri), "");
+                callbacks.onFolderLinked(linkedFolders.link(treeUri, lumix), "");
             } catch (Exception error) {
                 Log.w(LOG_TAG, "Could not link a folder", error);
                 callbacks.onFolderLinked("", String.valueOf(error.getMessage()));
@@ -191,7 +198,7 @@ final class StorageManager {
         }
     }
 
-    /** Lists from the top of a linked folder, or of CalibRaw's library for an empty key. */
+    /** Lists from the top of a linked folder, or of Lukon Lab's library for an empty key. */
     void selectRawLibraryRoot(String key) {
         if (key.isEmpty()) {
             selection = new Selection(fileStore, "");
@@ -471,6 +478,26 @@ final class StorageManager {
         return selection.store.location();
     }
 
+    String cameraNetwork() {
+        CameraNetwork link = CameraNetwork.find(storage.getSystemService(android.net.ConnectivityManager.class));
+        if (link == null) return "";
+        return link.address + "|" + (link.validated ? "online" : link.gateway);
+    }
+
+    // Use a fixed destination for the session, never follow later picker changes.
+    String cameraUsb(int action) {
+        if (action != 1) return camera.command(action, null);
+        Selection current = selection;
+        if (current.store != fileStore) return "0|folder";
+        try {
+            File folder = AndroidStorageContract.libraryFolder(
+                    new File(fileStore.location()), current.folder);
+            return camera.command(action, folder);
+        } catch (Exception e) {
+            return "0|folder";
+        }
+    }
+
     /**
      * The photos of the selected folder and, with {@code includeSubfolders}, of every folder
      * below it.
@@ -492,7 +519,7 @@ final class StorageManager {
     }
 
     /**
-     * The folders of the linked folder {@code key}, or of CalibRaw's library for an empty key, as
+     * The folders of the linked folder {@code key}, or of Lukon Lab's library for an empty key, as
      * {@link #listRawLibraryFolders} lists them. Named rather than taken from the selection, as
      * the sidebar shows every root's folders and walking a large tree outlasts selecting another
      * folder.
@@ -764,7 +791,7 @@ final class StorageManager {
             String displayName) throws Exception {
         File cached = new File(cachedPath);
         if (!cached.isFile() || cached.length() > MAX_SIDECAR_BYTES) {
-            throw new IllegalStateException("CalibRaw sidecar staging file is missing or too large");
+            throw new IllegalStateException("Lukon Lab sidecar staging file is missing or too large");
         }
         Uri rawUri = Uri.parse(rawUriText);
         LibraryStore store = storeOf(rawUri);

@@ -13,6 +13,8 @@ const IN_CAMERA_FORMATS: [RenderedImageFormat; 1] = [RenderedImageFormat::Jpeg];
 #[derive(Debug, Default)]
 pub(super) struct RawCompanions {
     companions: HashSet<LibraryAssetId>,
+    // Unlike hiding a JPEG, switching selection requires exactly one RAW.
+    originals: HashMap<LibraryAssetId, LibraryAssetId>,
     paired_formats: HashMap<LibraryAssetId, Vec<RenderedImageFormat>>,
 }
 
@@ -27,15 +29,21 @@ impl RawCompanions {
                     rendered.push((pair_key(asset), &asset.id, format));
                 }
             } else if is_camera_raw_path(name) {
-                raws.insert(pair_key(asset), &asset.id);
+                raws.entry(pair_key(asset))
+                    .and_modify(|(_, unique)| *unique = false)
+                    .or_insert((&asset.id, true));
             }
         }
 
         let mut index = Self::default();
         for (key, companion, format) in rendered {
-            let Some(raw) = raws.get(&key) else {
+            let Some((raw, unique)) = raws.get(&key) else {
                 continue;
             };
+            if !*unique {
+                continue;
+            }
+            index.originals.insert(companion.clone(), (*raw).clone());
             index.companions.insert(companion.clone());
             let formats = index.paired_formats.entry((*raw).clone()).or_default();
             if !formats.contains(&format) {
@@ -48,6 +56,10 @@ impl RawCompanions {
     /// Whether `asset` is the rendered copy of a RAW in the same folder.
     pub(super) fn is_companion(&self, asset: &LibraryAssetId) -> bool {
         self.companions.contains(asset)
+    }
+
+    pub(super) fn original(&self, jpeg: &LibraryAssetId) -> Option<&LibraryAssetId> {
+        self.originals.get(jpeg)
     }
 
     /// Rendered formats saved alongside the RAW `asset`, e.g. `[Jpeg]`.

@@ -1044,7 +1044,7 @@ final class TreeLibraryStore implements LibraryStore {
     private static IllegalStateException misnamed(String name, Entry actual) {
         return new IllegalStateException(
                 "Android storage would store " + name + " as " + actual.displayName
-                        + ", which CalibRaw would not find again");
+                        + ", which Lukon Lab would not find again");
     }
 
     private void deleteIfPresent(String folder, Entry entry) throws Exception {

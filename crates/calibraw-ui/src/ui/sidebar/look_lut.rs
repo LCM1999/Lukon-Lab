@@ -22,6 +22,7 @@ pub(super) enum LookLutAction {
     /// 0–1.
     Amount(f32),
     Import,
+    Download(usize),
     /// Flip the card's switch.
     Toggle,
     /// No LUT, switched on.
@@ -42,6 +43,7 @@ pub(super) struct LookLutView<'a> {
     /// Every library LUT, sorted by name.
     pub(super) entries: &'a [LutEntry],
     pub(super) can_import: bool,
+    pub(super) downloading: bool,
     /// Docked, the card folds and its list is a few rows high. In portrait
     /// it shows alone, and its list fills the panel so the card fits whole.
     pub(super) layout: ScreenLayout,
@@ -59,6 +61,65 @@ impl Sidebar {
         // Reset chooses no LUT.
         let state = CardState::new(view.on, view.look.is_some());
         let card = Self::adjustment_card(ui, LOOK_LUT_CARD_TITLE, false, foldable, state, |ui| {
+            if view.can_import {
+                ui.horizontal_wrapped(|ui| {
+                    use moduwu_design::{labelled_icon_button, ButtonKind, MenuItem};
+                    let label = if view.downloading {
+                        tr("Downloading…")
+                    } else {
+                        tr("Online LUTs")
+                    };
+                    let button = labelled_icon_button(ui, ButtonKind::Secondary, None, label, None);
+                    moduwu_design::dropdown_menu(&button, |ui| {
+                        moduwu_design::menu_title(ui, "Lightframes · CC0");
+                        for (index, item) in crate::app::ONLINE_LOOKS.iter().enumerate() {
+                            let existing = view
+                                .entries
+                                .iter()
+                                .find(|e| e.id.fingerprint() == item.fingerprint);
+                            let icon = if existing.is_some() {
+                                egui_phosphor::bold::CHECK
+                            } else {
+                                egui_phosphor::bold::DOWNLOAD_SIMPLE
+                            };
+                            if ui
+                                .add_enabled(
+                                    existing.is_some() || !view.downloading,
+                                    MenuItem::new(item.title).icon(icon),
+                                )
+                                .clicked()
+                            {
+                                response.action =
+                                    Some(existing.map_or(LookLutAction::Download(index), |e| {
+                                        LookLutAction::Select(Some(e.id))
+                                    }));
+                                ui.close();
+                            }
+                        }
+                        ui.separator();
+                        for (label, url) in [
+                            (
+                                "LUMIX Color Lab ↗",
+                                "https://lumix-base.jpn.panasonic.com/color-lab/",
+                            ),
+                            (
+                                "Lightframes ↗",
+                                "https://www.lightframes.si/free-presets-luts",
+                            ),
+                        ] {
+                            if ui.add(MenuItem::new(label)).clicked() {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                                ui.close();
+                            }
+                        }
+                    });
+                    if labelled_icon_button(ui, ButtonKind::Secondary, None, tr("Import…"), None)
+                        .clicked()
+                    {
+                        response.action = Some(LookLutAction::Import);
+                    }
+                });
+            }
             let query = Self::show_look_lut_search(ui, view.entries.len());
             let items = look_lut_items(view, &query);
             let list_id = "develop-look-lut-list";
@@ -87,9 +148,6 @@ impl Sidebar {
                 {
                     response.action = Some(LookLutAction::Amount(percent / 100.0));
                 }
-            }
-            if view.can_import && moduwu_design::full_width_button(ui, tr("Import…")).clicked() {
-                response.action = Some(LookLutAction::Import);
             }
         });
         match card {

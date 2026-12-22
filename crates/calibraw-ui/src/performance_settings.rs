@@ -1046,6 +1046,11 @@ impl PerformanceSettings {
         if self.github_update_check_allowed == Some(false) {
             self.auto_check_updates = false;
         }
+        // Keep custom templates. Only the old, unmodified product default changes.
+        if self.export_name_template == "{OriginalName}-CalibRaw" {
+            self.export_name_template =
+                crate::export_naming::DEFAULT_EXPORT_NAME_TEMPLATE.to_owned();
+        }
         self.export_name_template =
             crate::export_naming::sanitize_template_setting(&self.export_name_template);
         self

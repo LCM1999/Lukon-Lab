@@ -83,7 +83,7 @@ fn desktop_icon() -> std::sync::Arc<eframe::egui::IconData> {
         std::sync::OnceLock::new();
     ICON.get_or_init(|| {
         let image = image::load_from_memory(include_bytes!(
-            "../../../../../packaging/icons/calibraw-256.png"
+            "../../../../../android/app/src/main/res/drawable-nodpi/lukon_lab.png"
         ))
         .expect("embedded desktop icon must be a valid PNG")
         .into_rgba8();
@@ -160,7 +160,7 @@ fn run_desktop(args: Args) -> eframe::Result {
         open_requests::push_paths(&paths);
     });
     eframe::run_native(
-        "CalibRaw",
+        "Lukon Lab",
         options,
         Box::new(|cc| {
             // winit installed its default menu bar when the event loop launched.

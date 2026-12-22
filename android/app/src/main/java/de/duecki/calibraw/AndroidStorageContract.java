@@ -88,7 +88,7 @@ final class AndroidStorageContract {
         }
         File resolved = current.getCanonicalFile();
         if (!resolved.toPath().startsWith(root.toPath())) {
-            throw new IllegalArgumentException("The library folder is outside CalibRaw's library");
+            throw new IllegalArgumentException("The library folder is outside Lukon Lab's library");
         }
         return resolved;
     }
@@ -97,7 +97,7 @@ final class AndroidStorageContract {
         File root = canonicalLibrary.getCanonicalFile();
         File resolved = folder.getCanonicalFile();
         if (!resolved.toPath().startsWith(root.toPath())) {
-            throw new IllegalArgumentException("The folder is outside CalibRaw's library");
+            throw new IllegalArgumentException("The folder is outside Lukon Lab's library");
         }
         return root.toPath().relativize(resolved.toPath()).toString().replace(File.separatorChar, '/');
     }
@@ -233,7 +233,7 @@ final class AndroidStorageContract {
     }
 
     static String exportRelativePath(String picturesDirectory) {
-        return picturesDirectory + "/CalibRaw";
+        return picturesDirectory + "/Lukon Lab";
     }
 
     static String exportLocation(String picturesDirectory, String displayName) {
@@ -277,7 +277,7 @@ final class AndroidStorageContract {
         boolean tiff = "image/tiff".equalsIgnoreCase(mimeType);
         String extension = "video/mp4".equalsIgnoreCase(mimeType)
                 ? ".mp4" : jpeg ? ".jpg" : jxl ? ".jxl" : tiff ? ".tif" : ".png";
-        String fallback = "CalibRaw-export" + extension;
+        String fallback = "Lukon-export" + extension;
         String name = requestedName == null ? fallback : requestedName;
         name = name.replaceAll("[^A-Za-z0-9._-]", "_");
         if (name.isEmpty()) {

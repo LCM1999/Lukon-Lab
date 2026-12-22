@@ -210,7 +210,7 @@ final class FileLibraryStore implements LibraryStore {
         File raw = new File(rawUri.getPath());
         if (!AndroidStorageContract.isAllowedRawFile(
                 raw, expectedDisplayName, rawLibraryDirectory())) {
-            throw new IllegalArgumentException("The RAW is outside CalibRaw's library");
+            throw new IllegalArgumentException("The RAW is outside Lukon Lab's library");
         }
     }
 

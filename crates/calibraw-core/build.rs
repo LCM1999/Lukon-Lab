@@ -223,6 +223,11 @@ fn configure_android_libraw(android_min_sdk: u32) {
 }
 
 fn configure_android_lensfun() {
+    println!("cargo:rerun-if-env-changed=CALIBRAW_LOCAL_ANDROID");
+    if std::env::var("CALIBRAW_LOCAL_ANDROID").as_deref() == Ok("1") {
+        println!("cargo:warning=Local Android build without Lensfun");
+        return;
+    }
     let target = std::env::var("TARGET").expect("Cargo did not set TARGET");
     let abi =
         android_abi(&target).unwrap_or_else(|| panic!("unsupported Android target: {target}"));
@@ -352,6 +357,25 @@ fn generate_lensfun_bindings(header: &Path, include_paths: &[PathBuf]) {
 }
 
 fn configure_desktop_libraw() {
+    // LibRaw's Makefile.msvc produces a static archive without a .pc file.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        if let Some(root) = std::env::var_os("CALIBRAW_LIBRAW_ROOT").map(PathBuf::from) {
+            let library = root.join("lib/libraw_static.lib");
+            let header = root.join("libraw/libraw.h");
+            assert!(
+                library.is_file() && header.is_file(),
+                "Build LibRaw with Makefile.msvc in CALIBRAW_LIBRAW_ROOT first"
+            );
+            println!("cargo:rerun-if-changed={}", library.display());
+            println!(
+                "cargo:rustc-link-search=native={}",
+                root.join("lib").display()
+            );
+            println!("cargo:rustc-link-lib=static=libraw_static");
+            generate_bindings(&header, &[root], None);
+            return;
+        }
+    }
     let target_is_macos = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos");
     let probe = |name| {
         let mut config = pkg_config::Config::new();

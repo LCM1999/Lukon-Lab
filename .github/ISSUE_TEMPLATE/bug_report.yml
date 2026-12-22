@@ -1,17 +1,17 @@
 name: Bug report
-description: Report a reproducible problem in CalibRaw
+description: Report a reproducible problem in Lukon Lab
 title: "[Bug]: "
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a bug.
+        Please remove private photos, camera serial numbers and network credentials before sharing logs.
 
   - type: input
     id: version
     attributes:
-      label: CalibRaw version
-      placeholder: e.g. 1.6.1
+      label: Lukon Lab version
+      placeholder: e.g. 0.1.0
     validations:
       required: true
 

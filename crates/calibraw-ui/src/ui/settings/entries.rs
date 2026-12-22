@@ -390,10 +390,17 @@ const AI: &[Setting] = &[
         "Allows AI masks and AI denoise to use a supported GPU execution provider. A model that does not fit in free GPU memory runs on the CPU, and CPU fallback remains automatic. Turn this off if GPU inference causes driver errors, instability, or incorrect results.",
         |app| app.ai.gpu_acceleration, CalibRawApp::set_ai_gpu_acceleration)
         .when(|app| app.caps().configurable_ai_runtime),
+    Setting::view("editor-adapter", "Photo processing", "", |ui,app|{
+        if let Some(adapter)=app.ai.editor_adapter.as_ref(){
+            ui.strong(tr("Photo processing"));
+            ui.label(adapter);
+            ui.small(tr("AI masks and AI denoise are separate. Only their estimates are shown below."));
+        }
+    }).when(|app| app.caps().gpu_ai == crate::platform::GpuAi::Experimental && app.ai.editor_adapter.is_some()).in_setup(SetupSection::AiQuality),
     Setting::switch("gpu-ai-experimental", "Use the GPU for AI (experimental)",
         "Lets AI masks and AI denoise run on the GPU. Experimental: on some devices it is slower than the CPU or fails. A model that does not fit in free memory still runs on the CPU.",
         |app| app.ai.gpu_acceleration, CalibRawApp::set_ai_gpu_acceleration)
-        .when(|app| !app.caps().configurable_ai_runtime && app.caps().gpu_ai == crate::platform::GpuAi::Experimental && calibraw_ai::gpu_ai_memory_sufficient()),
+        .when(|app| !app.caps().configurable_ai_runtime && app.caps().gpu_ai == crate::platform::GpuAi::Experimental && calibraw_ai::gpu_ai_memory_sufficient()).in_setup(SetupSection::AiQuality),
     // Draws nothing while no model session runs; hidden then, so it leaves
     // no empty row between dividers.
     Setting::view("ai-status", "AI models", "Diagnostics", Settings::show_ai_status)

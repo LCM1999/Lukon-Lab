@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">CalibRaw</string>
+    <string name="app_name">Lukon Lab</string>
+    <string name="upstream_thanks">Built on CalibRaw\nWith thanks to Duecki and the open-source contributors</string>
 </resources>

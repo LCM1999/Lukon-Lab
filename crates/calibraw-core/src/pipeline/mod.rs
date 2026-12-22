@@ -23,6 +23,7 @@ mod lens_shading;
 pub mod lensfun;
 mod mask_region;
 pub mod masks;
+pub mod mean_stack;
 mod mosaic_resample;
 pub mod noise;
 mod output_color;

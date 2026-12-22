@@ -485,13 +485,13 @@ pub fn set_system_bars_hidden(app: &AndroidApp, hidden: bool) -> Result<(), Stri
     .map_err(|error| format!("could not show or hide the Android system bars: {error:#}"))
 }
 
-pub fn open_link_folder_picker(app: &AndroidApp) -> Result<(), String> {
+pub fn open_link_folder_picker(app: &AndroidApp, lumix: bool) -> Result<(), String> {
     with_activity(app, |env, activity| {
         env.call_method(
             activity,
             jni::jni_str!("openLinkFolderPicker"),
-            jni::jni_sig!(() -> void),
-            &[],
+            jni::jni_sig!((bool) -> void),
+            &[JValue::Bool(lumix)],
         )?;
         Ok(())
     })
@@ -675,6 +675,19 @@ pub fn open_raw_document(app: &AndroidApp) -> Result<(), String> {
         env.call_method(
             activity,
             jni::jni_str!("openRawDocument"),
+            jni::jni_sig!(() -> void),
+            &[],
+        )?;
+        Ok(())
+    })
+    .map_err(|error| format!("could not open Android's file picker: {error:#}"))
+}
+
+pub fn open_system_gallery(app: &AndroidApp) -> Result<(), String> {
+    with_activity(app, |env, activity| {
+        env.call_method(
+            activity,
+            jni::jni_str!("openSystemGallery"),
             jni::jni_sig!(() -> void),
             &[],
         )?;

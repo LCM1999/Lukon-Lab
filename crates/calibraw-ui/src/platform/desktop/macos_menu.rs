@@ -15,7 +15,7 @@ use objc2_foundation::{ns_string, NSString};
 use std::cell::OnceCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const APP_NAME: &str = "CalibRaw";
+const APP_NAME: &str = "Lukon Lab";
 
 static SETTINGS_REQUESTED: AtomicBool = AtomicBool::new(false);
 

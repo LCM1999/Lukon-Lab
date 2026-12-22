@@ -376,11 +376,35 @@ pub(crate) fn active_uses_traditional_chinese() -> bool {
 /// `english` in the active language.
 pub(crate) fn tr(english: &'static str) -> &'static str {
     // `set_active` makes only languages with a readable catalog active.
-    active()
+    let localized = active()
         .catalog()
         .ok()
         .and_then(|catalog| catalog.get(english))
-        .map_or(english, String::as_str)
+        .map_or(english, String::as_str);
+    product_label(localized)
+}
+
+/// Localize first to preserve the upstream catalog keys. Only static UI
+/// labels enter this cache, never filenames, user input or legal documents.
+fn product_label(label: &'static str) -> &'static str {
+    if !label.contains("CalibRaw")
+        || label.contains("CalibRaw-Artifacts")
+        || label.contains("github.com/")
+        || label.contains("User-Agent")
+        || label.contains("Copyright")
+    {
+        return label;
+    }
+    // The vocabulary is bounded by the bundled static catalogs. Intern only
+    // labels actually shown, with the same process lifetime as those catalogs.
+    static NAMES: OnceLock<std::sync::Mutex<HashMap<&'static str, &'static str>>> = OnceLock::new();
+    let mut names = NAMES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    names
+        .entry(label)
+        .or_insert_with(|| Box::leak(label.replace("CalibRaw", "Lukon Lab").into_boxed_str()))
 }
 
 /// `english` in the active language with each `{name}` replaced by the value

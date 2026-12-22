@@ -111,7 +111,7 @@ final class ExportPublisher {
                         activity.getContentResolver(), treeUri);
                 if (!root.supportsCreate) {
                     throw new IllegalArgumentException(
-                            "CalibRaw cannot save exports in this folder. "
+                            "Lukon Lab cannot save exports in this folder. "
                                     + "Choose one it can write to.");
                 }
                 // The picker opens where a document is, so it is given the folder, not the tree.
@@ -406,7 +406,7 @@ final class ExportPublisher {
             String mimeType) throws Exception {
         File pictures = Environment.getExternalStoragePublicDirectory(
                 exportDirectory(mimeType));
-        File directory = new File(pictures, "CalibRaw");
+        File directory = new File(pictures, "Lukon Lab");
         if (!directory.isDirectory() && !directory.mkdirs()) {
             throw new IllegalStateException("Could not create " + directory);
         }

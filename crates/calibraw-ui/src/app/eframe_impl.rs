@@ -419,6 +419,7 @@ impl eframe::App for CalibRawApp {
 
         self.poll_desktop_picker(frame);
         self.poll_open_requests(frame);
+        self.poll_online_lut();
         self.poll_look_lut_table();
         self.start_requested_camera_match(frame);
         self.poll_watermark();
@@ -429,6 +430,7 @@ impl eframe::App for CalibRawApp {
         self.poll_export_settings();
         if caps.is_mobile() {
             self.handle_android_platform_events(ui, frame);
+            self.library.poll_camera(ui.ctx());
         }
 
         self.poll_workers(frame);

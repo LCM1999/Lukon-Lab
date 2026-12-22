@@ -381,57 +381,14 @@ impl Sidebar {
             return rect;
         };
         painter.multiply_opacity(rise);
-        // Scaled to the channels drawn, so a selected one fills the plot.
-        let peak = histogram
-            .channels
-            .iter()
-            .enumerate()
-            .filter(|(channel, _)| selected.is_none_or(|selected| selected == *channel))
-            .flat_map(|(_, bins)| bins)
-            .copied()
-            .max()
-            .unwrap_or(0)
-            .max(1) as f32;
-        for (channel, color) in [
-            (3, ui.visuals().text_color()),
-            (0, theme::CHANNEL_RED),
-            (1, theme::CHANNEL_GREEN),
-            (2, theme::CHANNEL_BLUE),
-        ] {
-            if selected.is_some_and(|selected| selected != channel) {
-                continue;
-            }
-            let points: Vec<_> = histogram.channels[channel]
-                .iter()
-                .enumerate()
-                .map(|(bin, &count)| {
-                    // Any occupied bin stays visible, so a few clipped
-                    // pixels still reach the end of the plot.
-                    let height = if count == 0 {
-                        0.0
-                    } else {
-                        ((count as f32 / peak).sqrt() * plot.height()).max(1.5) * rise
-                    };
-                    egui::pos2(
-                        egui::lerp(plot.x_range(), bin as f32 / 255.0),
-                        plot.bottom() - height,
-                    )
-                })
-                .collect();
-            let mut mesh = egui::Mesh::default();
-            let fill = color.gamma_multiply(if channel == 3 { 0.12 } else { 0.18 });
-            for point in &points {
-                mesh.colored_vertex(egui::pos2(point.x, plot.bottom()), fill);
-                mesh.colored_vertex(*point, fill);
-            }
-            for bin in 0..255_u32 {
-                let i = bin * 2;
-                mesh.add_triangle(i, i + 1, i + 2);
-                mesh.add_triangle(i + 1, i + 3, i + 2);
-            }
-            painter.add(egui::Shape::mesh(mesh));
-            painter.add(egui::Shape::line(points, egui::Stroke::new(1.0, color)));
-        }
+        crate::ui::components::tone_curve_editor::paint_distribution(
+            &painter,
+            plot,
+            histogram,
+            selected,
+            Some(ui.visuals().text_color()),
+            rise,
+        );
         rect
     }
 }

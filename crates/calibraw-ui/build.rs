@@ -85,11 +85,26 @@ compiling distributable artifacts.\n",
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    let resource_dir = manifest_dir.join("../../packaging/windows");
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        // Windows SDK resource compiler. LINK accepts the .res directly.
+        // https://learn.microsoft.com/windows/win32/menurc/using-rc-the-rc-command-line-
+        let output = out_dir.join("calibraw-icon.res");
+        let status = Command::new("rc.exe")
+            .current_dir(&resource_dir)
+            .args(["/nologo", "/fo"])
+            .arg(&output)
+            .arg("calibraw.rc")
+            .status()
+            .expect("Run from a Visual Studio developer shell with the Windows SDK on PATH");
+        assert!(status.success(), "rc.exe failed to embed the Windows icon");
+        println!("cargo:rustc-link-arg-bin=calibraw={}", output.display());
+        return;
+    }
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("gnu") {
         panic!("CalibRaw's Windows icon embedding currently supports the packaged GNU target");
     }
 
-    let resource_dir = manifest_dir.join("../../packaging/windows");
     let output = out_dir.join("calibraw-icon.o");
     let status = Command::new("windres")
         .current_dir(&resource_dir)

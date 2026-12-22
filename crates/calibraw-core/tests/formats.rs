@@ -201,10 +201,11 @@ fn read_review(path: &Path) -> Result<Value, String> {
     ];
     for (label, review) in reviews {
         let photo = review_photo(path);
-        let folder = photo.parent().unwrap().display().to_string();
+        let mut folder = photo.parent().unwrap().display().to_string();
+        folder.push(std::path::MAIN_SEPARATOR);
         let result = sidecar::save_photo_review(&photo, review)
-            // Messages name the file; the folder differs between machines.
-            .map_err(|error| error.to_string().replace(&folder, "<folder>"))
+            // Normalize the machine-specific directory including its separator.
+            .map_err(|error| error.to_string().replace(&folder, "<folder>/"))
             .and_then(|()| {
                 let xmp = fs::read_to_string(sidecar::xmp_sidecar_path_for_raw(&photo))
                     .map_err(|error| error.to_string())?;

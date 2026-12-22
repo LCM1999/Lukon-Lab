@@ -9,7 +9,7 @@ mod gpu_cache;
 pub mod hdr;
 mod panorama_merge;
 mod raw_merge;
-pub use focus_stack::stack_focus;
+pub use focus_stack::{stack_focus, stack_mean};
 pub use hdr::merge_hdr_bracket;
 pub use panorama_merge::{merge_panorama, PanoramaMaster, PanoramaOptions};
 pub use raw_merge::{MergeOptions, MergedImage, SourceDenoiser};

@@ -467,6 +467,9 @@ pub(crate) trait Platform: Send + Sync {
     fn open_raw_document_at(&self, _anchor: Option<[f32; 2]>) -> Result<(), String> {
         self.open_raw_document()
     }
+    fn open_system_gallery(&self) -> Result<(), String> {
+        self.open_raw_document()
+    }
     fn take_picker_result(&self) -> Option<PickerResult> {
         None
     }
@@ -617,6 +620,14 @@ pub(crate) trait Platform: Send + Sync {
 
     // --- Media library ---
 
+    fn camera_usb(&self, _action: i32) -> Result<String, String> {
+        Err(unavailable("USB MTP"))
+    }
+
+    /// Private Wi-Fi address and, for an offline AP, its gateway, separated by '|'.
+    fn camera_network(&self) -> Result<String, String> {
+        Err(unavailable("Wi-Fi"))
+    }
     fn library_location(&self) -> Result<String, String> {
         Err(unavailable("the media library"))
     }
@@ -636,7 +647,7 @@ pub(crate) trait Platform: Send + Sync {
     }
     /// Asks for a folder to link; the result arrives through
     /// [`Self::take_link_folder_result`].
-    fn open_link_folder_picker(&self) -> Result<(), String> {
+    fn open_link_folder_picker(&self, _lumix: bool) -> Result<(), String> {
         Err(unavailable("linked folders"))
     }
     fn take_link_folder_result(&self) -> Option<LinkFolderResult> {
@@ -1035,7 +1046,7 @@ pub(crate) trait Platform: Send + Sync {
     // --- Publishing exports to the shared media store ---
 
     fn export_location_label(&self) -> &'static str {
-        "Pictures/CalibRaw"
+        "Pictures/Lukon Lab"
     }
 
     /// A file to write the export into, or `None` to write it elsewhere and

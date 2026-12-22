@@ -4,7 +4,7 @@
 
 #[cfg(any(target_os = "android", all(target_os = "linux", target_env = "gnu")))]
 mod heap_purge;
-#[cfg(any(target_os = "linux", target_os = "android", test))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 mod procfs;
 #[cfg(target_os = "macos")]
 mod sysctl;

@@ -73,12 +73,11 @@ impl Platform for DesktopPlatform {
         ui_wake::set(None);
         #[cfg(target_os = "linux")]
         wayland_activation::stop();
-        drop(
-            self.keyboard_layout
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .take(),
-        );
+        let _ = self
+            .keyboard_layout
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
         drop(
             self.gamepads
                 .lock()

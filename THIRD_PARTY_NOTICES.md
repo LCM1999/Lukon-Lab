@@ -1,6 +1,37 @@
 # Third-party notices
 
-CalibRaw
+## Lukon Lab
+
+Lukon Lab is an independent modification of [CalibRaw 1.6.1 at 8262d46](https://github.com/Duecki1/CalibRaw/tree/8262d46bfcab61515032fa3d36232fa9d93a8fdb).
+Changes as of 2026-12-22 include camera transfer, the shooting inbox,
+JPEG-to-RAW selection, mean stacking, mobile editing tools and branding.
+Lukon Lab is distributed under [GPL-3.0-or-later](LICENSE).
+
+Local validation uses CC0 samples 7702, 7762, 7763 and 7764 from
+[raw.pixls.us](https://raw.pixls.us/). The README screenshots show rendered
+previews of sample 7702 (Panasonic S9) and 7762 (Nikon Z50II). The original
+RAW files are excluded from the application and source tree.
+
+[ZTransfer](https://github.com/RealCaCl2/ZTransfer/tree/eab0952a3b7d79514b965997232ff5bec064d700)
+informed the camera workflow. No ZTransfer source code or assets are bundled.
+
+The offline copies under `crates/calibraw-ui/assets/lightframes` are eight
+unmodified, gzip-compressed 33³ sRGB LUTs from the
+[Lightframes free collection](https://www.lightframes.si/free-presets-luts),
+dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The Panasonic LUMIX Color Lab entry opens the original site. No Panasonic
+or creator LUTs from that site are redistributed.
+
+The local ARM64 debug APK includes Microsoft's ONNX Runtime 1.30.0 with
+WebGPU/Dawn from the matching [CalibRaw v1.6.1 ARM64 release](https://github.com/Duecki1/CalibRaw/releases/tag/v1.6.1).
+The [build script](scripts/lukon-lab.ps1) verifies the release and runtime SHA-256
+digests. See the [upstream build recipe](android/app/src/main/cpp/cmake/OnnxRuntime.cmake).
+Copyright Microsoft Corporation. [MIT license](https://github.com/microsoft/onnxruntime/blob/v1.30.0/LICENSE)
+and [third-party notices](https://github.com/microsoft/onnxruntime/blob/v1.30.0/ThirdPartyNotices.txt).
+The local build does not bundle model weights.
+
+## CalibRaw
+
 Copyright (C) 2026 Duecki and CalibRaw contributors
 
 CalibRaw is licensed under GPL-3.0-or-later; see [COPYING](COPYING). Code adapted

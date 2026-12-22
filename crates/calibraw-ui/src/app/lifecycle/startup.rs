@@ -270,6 +270,7 @@ impl CalibRawApp {
                 ai_remove_quality: performance.ai_remove_quality,
                 denoise_run: None,
                 scene_depth_quality: performance.scene_depth_quality,
+                editor_adapter: None,
                 gpu_acceleration: match caps.gpu_ai {
                     GpuAi::Setting => performance.ai_gpu_acceleration,
                     GpuAi::Experimental => {
@@ -652,6 +653,8 @@ impl CalibRawApp {
             platform,
         );
         if let Some(render_state) = cc.wgpu_render_state.as_ref() {
+            let info = render_state.adapter.get_info();
+            app.ai.editor_adapter = Some(format!("{} · {:?}", info.name, info.backend));
             let programs = Arc::new(crate::pipeline::GpuProgramPrewarm::on_demand(
                 gpu_pipeline_cache_root,
             ));

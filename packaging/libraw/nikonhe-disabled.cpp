@@ -26,4 +26,12 @@ int LibRaw::nikonhe_decode_loop3_body(int, int, int, void *) { return 1; }
 int LibRaw::nikonhe_decode_loop3(int, int, void *) { return 1; }
 int LibRaw::nikonhe_decode_loop(void *) { return 1; }
 
-void LibRaw::nikon_he_load_raw() { throw LIBRAW_EXCEPTION_UNSUPPORTED_FORMAT; }
+void LibRaw::nikon_he_load_raw()
+{
+  // LibRaw src/utils/decoder_info.cpp identifies decoders by function pointer.
+  // Give this stub a distinct observable operation: otherwise MSVC /OPT:ICF
+  // merges it with jxl_dng_load_raw_placeholder() and reports Nikon HE as DNG.
+  volatile int marker = LIBRAW_EXCEPTION_UNSUPPORTED_FORMAT;
+  (void)marker;
+  throw LIBRAW_EXCEPTION_UNSUPPORTED_FORMAT;
+}

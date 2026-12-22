@@ -199,7 +199,16 @@ pub(super) fn apply_android_library_folder_ui_action(
                 app.set_library_folder_sidebar_open(false);
             }
         }
-        AndroidLibraryFolderUiAction::Link => app.library.media.link_dialog = true,
+        AndroidLibraryFolderUiAction::Gallery => {
+            app.set_library_folder_sidebar_open(false);
+            app.open_platform_document_picker(true);
+        }
+        AndroidLibraryFolderUiAction::Lumix => {
+            app.library.media.link_dialog = Some(LinkTarget::Lumix)
+        }
+        AndroidLibraryFolderUiAction::Link => {
+            app.library.media.link_dialog = Some(LinkTarget::Folder)
+        }
         AndroidLibraryFolderUiAction::Unlink(folder) => {
             app.library.media.unlink_dialog = Some(folder);
         }
@@ -299,6 +308,49 @@ pub(in crate::ui::library) fn show_local_folder_tree(
     });
 
     if can_link {
+        ui.add_space(moduwu_design::SPACE_SM);
+        moduwu_design::tree(ui, |ui| {
+            for (id, label, icon, action) in [
+                (
+                    "gallery",
+                    tr("System gallery"),
+                    bold::IMAGES,
+                    AndroidLibraryFolderUiAction::Gallery,
+                ),
+                (
+                    "lumix",
+                    "LUMIX Lab",
+                    bold::CAMERA,
+                    AndroidLibraryFolderUiAction::Lumix,
+                ),
+            ] {
+                if id == "lumix"
+                    && linked_folders.iter().any(|f| {
+                        f.label.eq_ignore_ascii_case("LUMIX Lab")
+                            || f.label.starts_with("LUMIX Lab · ")
+                    })
+                {
+                    continue;
+                }
+                let row = ui
+                    .add_enabled_ui(!action_in_progress, |ui| {
+                        crate::ui::icons::folder_tree_row_with_icon(
+                            ui,
+                            id,
+                            label,
+                            0,
+                            None,
+                            false,
+                            Sense::click(),
+                            icon,
+                        )
+                    })
+                    .inner;
+                if row.row.clicked() {
+                    requested_action = Some(action);
+                }
+            }
+        });
         ui.add_space(moduwu_design::SPACE_SM);
         ui.weak(tr("Linked folders"));
         moduwu_design::tree(ui, |ui| {

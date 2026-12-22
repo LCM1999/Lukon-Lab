@@ -63,6 +63,7 @@ public final class CalibRawActivity extends NativeActivity {
     private static final String EXTRA_GPU_STAGE_TIMING = "de.duecki.calibraw.GPU_STAGE_TIMING";
 
     private StorageManager storageManager;
+    private LaunchCredit launchCredit;
     private ProfileImporter profileImporter;
     private StagedFileImporter lutImporter;
     private StagedFileImporter watermarkImporter;
@@ -211,6 +212,9 @@ public final class CalibRawActivity extends NativeActivity {
         }
         // A restored activity already handled its launch intent before it was recreated.
         if (savedInstanceState == null) {
+            if (launch != null && Intent.ACTION_MAIN.equals(launch.getAction()) && !restartedAfterGpuLoss) {
+                launchCredit = new LaunchCredit(this);
+            }
             openExternalDocuments(getIntent());
         }
     }
@@ -230,6 +234,15 @@ public final class CalibRawActivity extends NativeActivity {
             return;
         }
         storageManager.openExternalDocuments(intent);
+    }
+
+    @Override
+    protected void onPause() {
+        if (launchCredit != null) {
+            launchCredit.dismiss();
+            launchCredit = null;
+        }
+        super.onPause();
     }
 
     // Sync may have changed a linked folder while another app was in front.
@@ -545,9 +558,31 @@ public final class CalibRawActivity extends NativeActivity {
                 storageManager.createRawDocumentPickerIntent(), OPEN_RAW_DOCUMENT));
     }
 
-    public void openLinkFolderPicker() {
+    // Only the URIs the user picks are granted. See
+    // https://developer.android.com/reference/android/provider/MediaStore#ACTION_PICK_IMAGES
+    public void openSystemGallery() {
+        runOnUiThread(() -> {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                Intent picker = new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES);
+                picker.setType("image/*");
+                picker.putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,
+                        Math.min(50, android.provider.MediaStore.getPickImagesMaxLimit()));
+                try {
+                    startActivityForResult(picker, OPEN_RAW_DOCUMENT);
+                    return;
+                } catch (android.content.ActivityNotFoundException unavailable) {
+                    // Some OEM systems have no photo picker.
+                }
+            }
+            Intent images = storageManager.createRawDocumentPickerIntent();
+            images.setType("image/*");
+            startActivityForResult(images, OPEN_RAW_DOCUMENT);
+        });
+    }
+
+    public void openLinkFolderPicker(boolean lumix) {
         runOnUiThread(() -> startActivityForResult(
-                storageManager.createLinkFolderPickerIntent(), LINK_FOLDER));
+                storageManager.createLinkFolderPickerIntent(lumix), LINK_FOLDER));
     }
 
     public void openExportFolderPicker() {
@@ -647,7 +682,7 @@ public final class CalibRawActivity extends NativeActivity {
 
     public void copyTextToClipboard(String label, String text) {
         final String safeLabel = label == null || label.isEmpty()
-                ? "CalibRaw diagnostics"
+                ? "Lukon Lab diagnostics"
                 : label;
         final String safeText = text == null ? "" : text;
         runOnUiThread(() -> {
@@ -683,7 +718,7 @@ public final class CalibRawActivity extends NativeActivity {
         runOnUiThread(() -> {
             ClipboardManager clipboard = getSystemService(ClipboardManager.class);
             if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("CalibRaw", safeText));
+                clipboard.setPrimaryClip(ClipData.newPlainText("Lukon Lab", safeText));
             }
         });
     }
@@ -871,6 +906,7 @@ public final class CalibRawActivity extends NativeActivity {
 
     @Override
     protected void onDestroy() {
+        if (storageManager != null) storageManager.cameraUsb(2);
         startupMaintenanceExecutor.shutdownNow();
         if (hardwareKeyboard != null) {
             hardwareKeyboard.stopListening();

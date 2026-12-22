@@ -26,11 +26,18 @@ enum Surface {
 
 /// The curve's placement over the preview, which the editor's toggle switches.
 pub(crate) struct CurveOverlay<'a> {
+    /// Present only for a global curve. Mask curves have no local histogram.
+    pub(crate) histogram: Option<CurveHistogram<'a>>,
     /// The curve is shown over the preview instead of in the panel.
     pub(crate) enabled: &'a mut bool,
     /// The part of the preview free for it, in screen points, as last laid
     /// out; `None` before the preview has been shown.
     pub(crate) region: Option<egui::Rect>,
+}
+
+pub(crate) struct CurveHistogram<'a> {
+    pub(crate) data: Option<&'a crate::pipeline::PreviewHistogram>,
+    pub(crate) visible: &'a mut bool,
 }
 
 impl CurveOverlay<'_> {
@@ -64,6 +71,8 @@ fn tone_curve_editor(
     curve_color: Color32,
     touch: bool,
     surface: Surface,
+    histogram: Option<CurveHistogram<'_>>,
+    channel: ToneCurveTab,
 ) -> bool {
     curve.sanitize();
     let size = match surface {
@@ -135,6 +144,27 @@ fn tone_curve_editor(
             Color32::from_white_alpha(60),
         ),
     };
+    if let Some(histogram) = histogram.filter(|_| ui.is_rect_visible(rect)) {
+        *histogram.visible = true;
+        if let Some(data) = histogram.data {
+            let mut background = painter.clone();
+            background.multiply_opacity(if surface == Surface::Panel {
+                0.64
+            } else {
+                0.42
+            });
+            let selected = match channel {
+                ToneCurveTab::Rgb => None,
+                ToneCurveTab::Red => Some(0),
+                ToneCurveTab::Green => Some(1),
+                ToneCurveTab::Blue => Some(2),
+            };
+            // The displayed output changes with the edit. Keep the top free for points.
+            let mut plot = rect;
+            plot.min.y += 0.12 * plot.height();
+            paint_distribution(&background, plot, data, selected, None, 1.0);
+        }
+    }
     painter.rect_stroke(rect, 4.0, Stroke::new(1.0, frame), StrokeKind::Inside);
 
     for step in 1..4 {
@@ -538,8 +568,15 @@ pub(crate) fn tone_curve_channel_editor(
             .enabled(ui.is_enabled())
             .show(ui.ctx(), |ui| {
                 crate::app::canvas_gesture::fade_surface(ui);
-                changed |=
-                    tone_curve_editor(ui, curve, color, touch, Surface::Overlay(square.width()));
+                changed |= tone_curve_editor(
+                    ui,
+                    curve,
+                    color,
+                    touch,
+                    Surface::Overlay(square.width()),
+                    overlay.histogram,
+                    *selected_tab,
+                );
             });
     } else {
         changed |= channel_row(
@@ -552,7 +589,15 @@ pub(crate) fn tone_curve_channel_editor(
         gesture_hint(ui);
         let (curve, color) =
             selected_tone_curve(curves, *selected_tab, ui.visuals().strong_text_color());
-        changed |= tone_curve_editor(ui, curve, color, touch, Surface::Panel);
+        changed |= tone_curve_editor(
+            ui,
+            curve,
+            color,
+            touch,
+            Surface::Panel,
+            overlay.histogram,
+            *selected_tab,
+        );
         // A curve in the panel shows whole at the Portrait sheet's automatic
         // height.
         crate::ui::sheet_reveal::reveal_to(ui, ui.min_rect().bottom());
@@ -688,5 +733,78 @@ fn tone_curve_description(tab: ToneCurveTab) -> &'static str {
         ToneCurveTab::Red => tr("Red channel curve"),
         ToneCurveTab::Green => tr("Green channel curve"),
         ToneCurveTab::Blue => tr("Blue channel curve"),
+    }
+}
+
+/// Draw output RGB channels, optionally adding the standalone luminance trace.
+pub(crate) fn paint_distribution(
+    painter: &egui::Painter,
+    plot: egui::Rect,
+    histogram: &crate::pipeline::PreviewHistogram,
+    selected: Option<usize>,
+    luminance: Option<Color32>,
+    rise: f32,
+) {
+    // Scaled to the channels drawn, so a selected one fills the plot.
+    let peak = histogram
+        .channels
+        .iter()
+        .enumerate()
+        .filter(|(channel, _)| {
+            (*channel != 3 || luminance.is_some())
+                && selected.is_none_or(|selected| selected == *channel)
+        })
+        .flat_map(|(_, bins)| bins)
+        .copied()
+        .max()
+        .unwrap_or(0)
+        .max(1) as f32;
+    for (channel, color) in [
+        (3, luminance.unwrap_or(Color32::TRANSPARENT)),
+        (0, CHANNEL_RED),
+        (1, CHANNEL_GREEN),
+        (2, CHANNEL_BLUE),
+    ] {
+        if (channel == 3 && luminance.is_none())
+            || selected.is_some_and(|selected| selected != channel)
+        {
+            continue;
+        }
+        let points: Vec<_> = histogram.channels[channel]
+            .iter()
+            .enumerate()
+            .map(|(bin, &count)| {
+                // Any occupied bin stays visible, so a few clipped
+                // pixels still reach the end of the plot.
+                let height = if count == 0 {
+                    0.0
+                } else {
+                    ((count as f32 / peak).sqrt() * plot.height()).max(1.5) * rise
+                };
+                egui::pos2(
+                    egui::lerp(plot.x_range(), bin as f32 / 255.0),
+                    plot.bottom() - height,
+                )
+            })
+            .collect();
+        let mut mesh = egui::Mesh::default();
+        let fill = color.gamma_multiply(if luminance.is_none() {
+            0.40
+        } else if channel == 3 {
+            0.12
+        } else {
+            0.18
+        });
+        for point in &points {
+            mesh.colored_vertex(egui::pos2(point.x, plot.bottom()), fill);
+            mesh.colored_vertex(*point, fill);
+        }
+        for bin in 0..255_u32 {
+            let i = bin * 2;
+            mesh.add_triangle(i, i + 1, i + 2);
+            mesh.add_triangle(i + 1, i + 3, i + 2);
+        }
+        painter.add(egui::Shape::mesh(mesh));
+        painter.add(egui::Shape::line(points, egui::Stroke::new(1.0, color)));
     }
 }

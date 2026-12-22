@@ -54,16 +54,7 @@ impl CalibRawApp {
     }
 
     pub(crate) fn current_preview_histogram(&self) -> Option<&PreviewHistogram> {
-        let graph = self.preview.gpu_pipeline.as_ref()?;
-        self.preview
-            .histogram
-            .displayed
-            .filter(|displayed| {
-                displayed.texture == graph.source_texture()
-                    && displayed.geometry == self.develop.geometry
-                    && displayed.original == self.preview.original_requested
-            })
-            .and(self.preview.histogram.data.as_ref())
+        self.preview.current_histogram(self.develop.geometry)
     }
 
     /// The histogram last shown, also once its photo is gone.
@@ -159,5 +150,22 @@ impl CalibRawApp {
             self.egui_ctx
                 .request_repaint_after(Duration::from_millis(16));
         }
+    }
+}
+
+impl PreviewState {
+    pub(crate) fn current_histogram(
+        &self,
+        geometry: GeometryTransform,
+    ) -> Option<&PreviewHistogram> {
+        let graph = self.gpu_pipeline.as_ref()?;
+        self.histogram
+            .displayed
+            .filter(|displayed| {
+                displayed.texture == graph.source_texture()
+                    && displayed.geometry == geometry
+                    && displayed.original == self.original_requested
+            })
+            .and(self.histogram.data.as_ref())
     }
 }
