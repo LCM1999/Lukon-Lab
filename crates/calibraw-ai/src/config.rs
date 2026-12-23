@@ -155,7 +155,7 @@ pub(crate) enum MemoryClass {
 /// Whether this build runs on Android: HQ object masks were checked on its
 /// phones, its GPU shares the system's memory and its CPU sessions are sized
 /// from the device.
-const ANDROID: bool = cfg!(target_os = "android");
+pub(crate) const ANDROID: bool = cfg!(target_os = "android");
 
 pub(crate) const CAPABILITIES: AiCapabilities =
     if cfg!(any(target_os = "android", target_os = "ios")) {

@@ -445,6 +445,11 @@ pub(super) fn run_document_load(job: DocumentLoadJob) -> Result<LoadedPreview, L
             }
         }
         restore_ai_denoise_result(&full_raw, &exposure, ai_denoise_result_path.as_deref())?;
+        // A normal open restores the mosaic here, without a foreground denoise job.
+        let denoise_quality = ai_denoise_result_path
+            .as_deref()
+            .filter(|_| full_raw.ai_denoised_image().is_some())
+            .and_then(calibraw_ai::models::denoise::saved_result_quality);
         let people_analysis =
             load_people_analysis(people_analysis_path.as_deref(), &masks, &full_raw, &remove);
         // The preview shows the edit with its switched-off cards at rest, as
@@ -594,6 +599,7 @@ pub(super) fn run_document_load(job: DocumentLoadJob) -> Result<LoadedPreview, L
             remove,
             ai_masks_need_update,
             mask_source,
+            denoise_quality,
             people_analysis,
             lens_correction,
             lens_profile_missing,

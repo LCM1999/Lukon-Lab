@@ -878,10 +878,18 @@ impl PerformanceSettings {
             auto_check_updates: true,
             github_update_check_allowed: None,
             ignored_update_version: None,
-            subject_mask_quality: calibraw_ai::models::subject::SubjectMaskQuality::default(),
+            subject_mask_quality: if caps == PlatformCaps::ANDROID {
+                calibraw_ai::models::subject::SubjectMaskQuality::Low
+            } else {
+                Default::default()
+            },
             people_mask_quality: calibraw_ai::models::people::PeopleMaskQuality::default(),
             object_mask_quality: calibraw_ai::models::object::ObjectMaskQuality::default(),
-            ai_denoise_quality: Default::default(),
+            ai_denoise_quality: if caps.is_mobile() {
+                calibraw_ai::models::denoise::AiDenoiseQuality::GreycardFast
+            } else {
+                Default::default()
+            },
             ai_remove_quality: Default::default(),
             scene_depth_quality: calibraw_ai::models::depth::SceneDepthQuality::default(),
             ai_gpu_acceleration: true,

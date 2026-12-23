@@ -32,35 +32,53 @@ pub use result_cache::*;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiDenoiseQuality {
-    #[default]
+    #[cfg_attr(not(windows), default)]
     GreycardFast,
+    GreycardBalanced,
+    #[cfg_attr(windows, default)]
     GreycardBest,
 }
 
 impl AiDenoiseQuality {
-    pub const ALL: [Self; 2] = [Self::GreycardFast, Self::GreycardBest];
+    pub const ALL: [Self; 3] = [
+        Self::GreycardFast,
+        Self::GreycardBalanced,
+        Self::GreycardBest,
+    ];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::GreycardFast => "Greycard Fast",
+            Self::GreycardBalanced => "Greycard Balanced",
             Self::GreycardBest => "Greycard Best",
         }
     }
 
     pub const fn download_bytes(self) -> u64 {
-        self.package().artifact.bytes
+        match self.package() {
+            Some(package) => package.artifact.bytes,
+            None => {
+                let [bayer, xtrans] = self.models();
+                bayer.spec().artifact.bytes + xtrans.spec().artifact.bytes
+            }
+        }
     }
 
-    const fn package(self) -> &'static crate::registry::install::ModelInstallSpec {
+    const fn package(self) -> Option<&'static crate::registry::install::ModelInstallSpec> {
         match self {
-            Self::GreycardFast => &GREYCARD_FAST_PACKAGE,
-            Self::GreycardBest => &GREYCARD_BEST_PACKAGE,
+            Self::GreycardFast => Some(&GREYCARD_FAST_PACKAGE),
+            Self::GreycardBalanced => None,
+            Self::GreycardBest => Some(&GREYCARD_BEST_PACKAGE),
         }
     }
 
     const fn models(self) -> [AiModel; 2] {
         match self {
             Self::GreycardFast => [AiModel::GreycardFastBayer, AiModel::GreycardFastXTrans],
+            Self::GreycardBalanced => [
+                AiModel::GreycardBalancedBayer,
+                AiModel::GreycardBalancedXTrans,
+            ],
             Self::GreycardBest => [AiModel::GreycardBestBayer, AiModel::GreycardBestXTrans],
         }
     }
@@ -70,6 +88,7 @@ impl AiDenoiseQuality {
     const fn result_id(self) -> &'static str {
         match self {
             Self::GreycardFast => "greycard_fast",
+            Self::GreycardBalanced => "greycard_balanced",
             Self::GreycardBest => "greycard_best",
         }
     }
@@ -77,6 +96,7 @@ impl AiDenoiseQuality {
     const fn cache_folder(self) -> &'static str {
         match self {
             Self::GreycardFast => "greycard-fast-1",
+            Self::GreycardBalanced => "greycard-balanced-1",
             Self::GreycardBest => "greycard-best-1",
         }
     }
@@ -295,8 +315,15 @@ fn ensure_models(
     fs::create_dir_all(model_dir)
         .with_context(|| format!("create AI denoise model cache {}", model_dir.display()))?;
 
-    let package = model_dir.join(quality.package().artifact.cache_filename);
-    job.install_package(quality.package(), &package, allow_download)?;
+    let Some(bundle) = quality.package() else {
+        for spec in models {
+            job.ensure_not_cancelled()?;
+            job.install(spec, &model_path(model_dir, spec.id), allow_download)?;
+        }
+        return Ok(());
+    };
+    let package = model_dir.join(bundle.artifact.cache_filename);
+    job.install_package(bundle, &package, allow_download)?;
     job.ensure_not_cancelled()?;
     job.progress(AiDenoiseProgress::Phase {
         phase: "Extracting AI denoise models",

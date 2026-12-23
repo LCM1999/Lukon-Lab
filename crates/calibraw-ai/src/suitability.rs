@@ -1,8 +1,8 @@
 //! How well each AI quality suits this device, for the quality settings in
 //! Settings and setup: where its models run, about how long one use takes
 //! and whether it fits in memory, rated [`Fit::Good`], [`Fit::Slow`] or
-//! [`Fit::TooHeavy`]. The best Good quality of a feature is recommended, or
-//! its first quality where none is Good.
+//! [`Fit::TooHeavy`]. Android prefers the lightest Good quality. Other
+//! platforms prefer the best Good quality. Fall back to the first if none fit.
 //!
 //! - **Where:** each model of a quality is placed as `placement::place` will
 //!   place it when it runs (`placement::forecast`): on the GPU while it has
@@ -399,10 +399,13 @@ pub fn rate(qualities: &[QualityChoice]) -> Vec<QualityRating> {
         .iter()
         .map(|&quality| rate_one(quality, &snapshot, gpu_factor, cpu_factor))
         .collect();
-    let recommended = ratings
-        .iter()
-        .rposition(|rating| rating.fit == Fit::Good)
-        .unwrap_or(0);
+    let good = |rating: &QualityRating| rating.fit == Fit::Good;
+    let recommended = if crate::config::ANDROID {
+        ratings.iter().position(good)
+    } else {
+        ratings.iter().rposition(good)
+    }
+    .unwrap_or(0);
     if let Some(rating) = ratings.get_mut(recommended) {
         rating.recommended = true;
     }

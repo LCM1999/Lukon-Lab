@@ -406,6 +406,7 @@ pub(crate) struct LoadedPreview {
     pub(super) remove: RemoveEditState,
     pub(super) ai_masks_need_update: bool,
     pub(super) mask_source: Option<MaskRgbImage>,
+    pub(super) denoise_quality: Option<calibraw_ai::models::denoise::AiDenoiseQuality>,
     /// The people analysis kept beside the photo, when it is still of its content.
     pub(super) people_analysis: Option<PeopleAnalysis>,
     pub(super) lens_correction: LensCorrectionState,

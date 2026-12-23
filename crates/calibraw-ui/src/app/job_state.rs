@@ -109,7 +109,10 @@ pub(super) enum ForegroundOperationContext {
         /// Why the analysis could not be kept beside the photo.
         not_kept: Option<String>,
     },
-    AiDenoise,
+    AiDenoise {
+        quality: Option<calibraw_ai::models::denoise::AiDenoiseQuality>,
+        retained_previous: bool,
+    },
     LensCorrection(SourceTask),
     /// The geometry the estimate was made for; flips, skews and perspective change its
     /// meaning.
@@ -205,9 +208,7 @@ pub(crate) struct AiState {
     pub(crate) object_mask_quality: calibraw_ai::models::object::ObjectMaskQuality,
     pub(crate) ai_denoise_quality: calibraw_ai::models::denoise::AiDenoiseQuality,
     pub(crate) ai_remove_quality: calibraw_ai::models::remove::RemoveQuality,
-    /// The model run in this session for the document of that generation;
-    /// `None` after a restore, whose result file records its model
-    /// (`CalibRawApp::ai_denoise_result_quality`).
+    /// The installed result, including a restored model when its file identifies it.
     pub(super) denoise_run: Option<(u64, calibraw_ai::models::denoise::AiDenoiseQuality)>,
     pub(crate) scene_depth_quality: calibraw_ai::models::depth::SceneDepthQuality,
     pub(crate) editor_adapter: Option<String>,

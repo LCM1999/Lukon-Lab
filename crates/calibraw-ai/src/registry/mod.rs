@@ -34,6 +34,8 @@ pub(crate) enum AiModel {
     FluxDecoder,
     GreycardFastBayer,
     GreycardFastXTrans,
+    GreycardBalancedBayer,
+    GreycardBalancedXTrans,
     GreycardBestBayer,
     GreycardBestXTrans,
     PersonDetector,
@@ -60,6 +62,8 @@ impl AiModel {
             Self::FluxDecoder => &FLUX_DECODER,
             Self::GreycardFastBayer => &GREYCARD_FAST_BAYER,
             Self::GreycardFastXTrans => &GREYCARD_FAST_XTRANS,
+            Self::GreycardBalancedBayer => &GREYCARD_BALANCED_BAYER,
+            Self::GreycardBalancedXTrans => &GREYCARD_BALANCED_XTRANS,
             Self::GreycardBestBayer => &GREYCARD_BEST_BAYER,
             Self::GreycardBestXTrans => &GREYCARD_BEST_XTRANS,
             Self::PersonDetector => &PERSON_DETECTOR,
@@ -641,8 +645,8 @@ const BODY_PARTS: ModelSpec = ModelSpec {
     retention: ModelRetention::WhileWarm,
 };
 
-// The two sensors share a download per quality. Check the original ONNX
-// digests as well as the ZIP before using either model.
+// Fast and Best share a ZIP across sensors. Balanced is published as
+// individual files by the model author. Verify every ONNX before use.
 pub(crate) const GREYCARD_FAST_PACKAGE: ModelInstallSpec = ModelInstallSpec {
     artifact: ModelArtifact {
         name: "Greycard Fast",
@@ -707,6 +711,46 @@ const GREYCARD_FAST_XTRANS: ModelSpec = ModelSpec {
     },
     input: GREYCARD_INPUT,
     session: SessionOptions::new("Greycard Fast X-Trans").with_gpu_memory(400 * MIB),
+    retention: ModelRetention::OneShot,
+};
+
+// https://huggingface.co/jessolmstead/greycard-denoise/tree/39bced6dec9a9d61ff07b888d55c814fa3cc9064
+// Use the larger Best tier's GPU reservation until Balanced has a measured peak.
+const GREYCARD_BALANCED_BAYER: ModelSpec = ModelSpec {
+    id: AiModel::GreycardBalancedBayer,
+    feature: AiFeature::Denoise,
+    artifact: ModelArtifact {
+        name: "Greycard Balanced Bayer",
+        url: Some("https://huggingface.co/jessolmstead/greycard-denoise/resolve/39bced6dec9a9d61ff07b888d55c814fa3cc9064/denoise-v15.onnx"),
+        sha256: "f5845119e0b0ee63c57aad38129aed1c8925e60ec9b7838c6b7a0fa23a84a546",
+        bytes: 9_037_296,
+        cache_filename: "denoise-v15.onnx",
+    },
+    source: ModelSource::Download {
+        options: DENOISE_DOWNLOAD,
+        progress_label: "Greycard Balanced Bayer",
+    },
+    input: GREYCARD_INPUT,
+    session: SessionOptions::new("Greycard Balanced Bayer").with_gpu_memory(800 * MIB),
+    retention: ModelRetention::OneShot,
+};
+
+const GREYCARD_BALANCED_XTRANS: ModelSpec = ModelSpec {
+    id: AiModel::GreycardBalancedXTrans,
+    feature: AiFeature::Denoise,
+    artifact: ModelArtifact {
+        name: "Greycard Balanced X-Trans",
+        url: Some("https://huggingface.co/jessolmstead/greycard-denoise/resolve/39bced6dec9a9d61ff07b888d55c814fa3cc9064/xtrans-balanced.onnx"),
+        sha256: "4e171a34abda0cfd2db683138e8b459b9ce3227b2ab494a361a4cf10cb271ed5",
+        bytes: 9_071_315,
+        cache_filename: "xtrans-balanced.onnx",
+    },
+    source: ModelSource::Download {
+        options: DENOISE_DOWNLOAD,
+        progress_label: "Greycard Balanced X-Trans",
+    },
+    input: GREYCARD_INPUT,
+    session: SessionOptions::new("Greycard Balanced X-Trans").with_gpu_memory(800 * MIB),
     retention: ModelRetention::OneShot,
 };
 

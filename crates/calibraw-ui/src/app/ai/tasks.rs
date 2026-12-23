@@ -285,6 +285,15 @@ impl CalibRawApp {
                 self.inpaint.last_brush_uv = None;
             }
             AiFeature::Denoise => {
+                // Declining a model switch leaves the current result in place.
+                if self
+                    .develop
+                    .loaded_raw
+                    .as_ref()
+                    .is_some_and(|raw| raw.ai_denoised_image().is_some())
+                {
+                    return;
+                }
                 // Declining a restore turns off a saved edit, so record it.
                 let changed = self.develop.exposure.ai_denoise_enabled;
                 self.develop.exposure.ai_denoise_enabled = false;
