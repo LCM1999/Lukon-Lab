@@ -4,6 +4,7 @@ use crate::i18n::{tr, tr_fmt};
 use crate::pipeline::{
     effect_params, CardSwitch, SharpenMethod, Treatment, MAX_CAPTURE_RADIUS, MIN_CAPTURE_RADIUS,
 };
+use calibraw_ai::models::denoise::AiDenoiseQuality;
 
 const LENS_CARD_TITLE: &str = "Lens Corrections";
 const COLOR_MIXER_CARD_TITLE: &str = "Color Mixer";
@@ -846,6 +847,7 @@ impl Sidebar {
         exposure: &mut ExposureParams,
         defaults: &ExposureParams,
         photo: DetailPhoto,
+        denoise_quality: &mut AiDenoiseQuality,
         foldable: bool,
     ) -> (bool, Option<bool>) {
         let DetailPhoto {
@@ -976,11 +978,41 @@ impl Sidebar {
                     if available && toggle.changed() {
                         ai_request = Some(ai_enabled);
                     }
-                    // Only a switch that can be turned on is marked.
                     if available {
-                        ui.weak(tr("Experimental"));
+                        ui.add_enabled_ui(photo.can_choose_model, |ui| {
+                            crate::ui::settings::denoise_picker(
+                                ui,
+                                denoise_quality,
+                                "detail-ai-model",
+                            );
+                            if exposure.ai_denoise_enabled
+                                && photo.applied_quality != Some(*denoise_quality)
+                            {
+                                let current = photo
+                                    .applied_quality
+                                    .map_or_else(|| tr("Saved result"), AiDenoiseQuality::label);
+                                ui.weak(tr_fmt("Using {model}", &[("model", &current)]));
+                                if moduwu_design::secondary_button(ui, tr("Re-apply")).clicked() {
+                                    ai_request = Some(true);
+                                }
+                            }
+                        });
                     }
                     if ai_strength_available && exposure.ai_denoise_enabled {
+                        // These are shortcuts to the existing continuous Bayer
+                        // blend, not separate inference runs or new edit fields.
+                        let mut amount = exposure.ai_denoise_amount;
+                        if moduwu_design::segmented_control(
+                            ui,
+                            &mut amount,
+                            &[(0.6, tr("Detail 60%")), (1.0, tr("Full 100%"))],
+                            ui.available_width(),
+                        )
+                        .changed()
+                        {
+                            exposure.ai_denoise_amount = amount;
+                            changed = true;
+                        }
                         let mut strength_percent =
                             exposure.ai_denoise_amount.clamp(0.0, 1.0) * 100.0;
                         if AdjustmentSlider::new(tr("Strength"), &mut strength_percent, 0.0..=100.0)
@@ -1209,6 +1241,8 @@ pub(super) struct DetailPhoto {
     /// Whether the photo has an AI result that can be blended with the
     /// original: a Bayer RAW whose denoised mosaic is loaded.
     pub(super) ai_strength_available: bool,
+    pub(super) applied_quality: Option<AiDenoiseQuality>,
+    pub(super) can_choose_model: bool,
     /// The blur radius measured from the photo ([`LoadedRaw::capture_radius`]),
     /// which capture sharpening deconvolves while its Radius is automatic.
     pub(super) capture_radius: f32,

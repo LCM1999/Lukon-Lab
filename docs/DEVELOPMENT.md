@@ -249,16 +249,22 @@ Desktop Remove defaults to Big-LaMa. FLUX 512 and 1024 share the five files in
 size, up to 512px or 1024px. On CPU, the four transformer steps can take
 several minutes per crop.
 
-AI denoise offers Greycard Fast by default and Greycard Best. Its cost
-depends on the number of RAW sensor tiles, so it has no fixed per-photo
-time rating. Each download covers both Bayer and X-Trans.
+AI denoise offers Greycard Fast, Balanced and Best. New Windows profiles
+start with Best and other platforms start with Fast. Stored choices win.
+Cost depends on the number of RAW sensor tiles, so there is no fixed
+per-photo time rating. Each tier covers both Bayer and X-Trans. Fast and
+Best use the existing bundles. Balanced fetches two pinned ONNX artifacts.
+Settings and Detail share a preference. Re-apply runs the selected model
+on the current photo. The Bayer strength shortcuts only adjust the blend.
 
 Settings and setup rate each Subject, People, Object and Scene depth quality
 for the device (`calibraw_ai::suitability`): green Recommended or Runs well,
 yellow Slow here, red Too heavy, with where it runs, about how long one use
 takes, its download and, where RAM limits it, the RAM it needs. Red qualities
 stay selectable. Setup preselects the recommended quality of every feature
-whose quality the user has not chosen.
+whose quality the user has not chosen. Android recommends the first Good
+tier in ascending order, other platforms the last Good tier. If none are
+Good, setup recommends the first tier.
 
 A use's time is the sum of its models' times, session loading included
 (a job of several models loads them again each time, unless they share a

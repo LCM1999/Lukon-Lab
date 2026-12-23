@@ -241,7 +241,11 @@ impl CalibRawApp {
                 ),
                 purpose: tr("apply AI denoise"),
                 details_id: "denoise-download-details",
-                artifact: (tr("Greycard model artifact"), format!("{ARTIFACTS_URL}/greycard")),
+                artifact: (tr("Greycard model artifact"), match self.ai.ai_denoise_quality {
+                    calibraw_ai::models::denoise::AiDenoiseQuality::GreycardBalanced =>
+                        "https://huggingface.co/jessolmstead/greycard-denoise/tree/39bced6dec9a9d61ff07b888d55c814fa3cc9064".to_owned(),
+                    _ => format!("{ARTIFACTS_URL}/greycard"),
+                }),
                 details: tr("Greycard denoises Bayer and X-Trans RAWs locally. Both models are verified and cached under GPL-3.0-or-later.").to_owned(),
                 terms: None,
                 restore: Some(AiRestorePrompt {

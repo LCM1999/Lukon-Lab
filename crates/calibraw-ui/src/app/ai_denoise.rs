@@ -1,7 +1,7 @@
 use super::worker::megabytes_detail;
 use super::*;
 use crate::i18n::{tr, tr_fmt};
-use calibraw_ai::models::denoise::{AiDenoiseJob, AiDenoiseProgress};
+use calibraw_ai::models::denoise::{AiDenoiseJob, AiDenoiseProgress, AiDenoiseQuality};
 use calibraw_ai::{AiDownloads, AiFeature};
 use std::{
     path::PathBuf,
@@ -145,18 +145,18 @@ impl CalibRawApp {
         }
     }
 
-    /// The model that made the open photo's AI-denoise result: this
-    /// session's run, or else what the saved result records. `None` for a
-    /// result saved before results recorded their model.
-    fn ai_denoise_result_quality(&self) -> Option<calibraw_ai::models::denoise::AiDenoiseQuality> {
-        match self.ai.denoise_run {
-            Some((document, quality)) if document == self.persistence.document_generation => {
-                Some(quality)
-            }
-            _ => self
-                .ai_denoise_result_path()
-                .and_then(|path| calibraw_ai::models::denoise::saved_result_quality(&path)),
-        }
+    /// The Detail panel must not open a sidecar on every repaint.
+    pub(crate) fn applied_denoise_quality(&self) -> Option<AiDenoiseQuality> {
+        self.ai.denoise_run.and_then(|(document, quality)| {
+            (document == self.persistence.document_generation).then_some(quality)
+        })
+    }
+
+    fn ai_denoise_result_quality(&self) -> Option<AiDenoiseQuality> {
+        self.applied_denoise_quality().or_else(|| {
+            self.ai_denoise_result_path()
+                .and_then(|path| calibraw_ai::models::denoise::saved_result_quality(&path))
+        })
     }
 
     pub(in crate::app) fn start_ai_denoise(
@@ -172,19 +172,25 @@ impl CalibRawApp {
             return;
         };
         let saved_result_exists = restore.is_some();
+        let replacing =
+            self.develop.exposure.ai_denoise_enabled && raw.ai_denoised_image().is_some();
         if self.caps().configurable_ai_runtime
             && !saved_result_exists
             && !self.validate_onnx_runtime_for_ai()
         {
-            self.develop.exposure.ai_denoise_enabled = false;
+            if !replacing {
+                self.develop.exposure.ai_denoise_enabled = false;
+            }
             return;
         }
         // A built-in runtime is loaded before the worker starts.
         if !self.caps().configurable_ai_runtime && !saved_result_exists {
             // Mobile links the runtime in: nothing downloads.
             if let Err(error) = calibraw_ai::runtime::initialize_runtime(false) {
-                self.develop.exposure.ai_denoise_enabled = false;
-                self.develop.target_exposure.ai_denoise_enabled = false;
+                if !replacing {
+                    self.develop.exposure.ai_denoise_enabled = false;
+                    self.develop.target_exposure.ai_denoise_enabled = false;
+                }
                 self.report_error(
                     ErrorKind::AiDenoise,
                     tr_fmt(
@@ -199,7 +205,13 @@ impl CalibRawApp {
                 return;
             }
         }
-        raw.clear_ai_denoised_image();
+        // A desktop can keep the current image until its replacement succeeds.
+        // Constrained devices still release it before allocating another mosaic.
+        let retained_previous = replacing && !self.caps().constrained_memory();
+        if !retained_previous {
+            raw.clear_ai_denoised_image();
+            self.ai.denoise_run = None;
+        }
         // Constrained memory frees the whole preview for the denoise worker.
         if self.caps().constrained_memory() {
             let previous_pipeline = self.take_preview_pipeline_and_release_textures();
@@ -213,6 +225,10 @@ impl CalibRawApp {
         self.preview.detail_urgent = false;
         self.preview.quality_dirty = false;
         let cancellation = Arc::new(AtomicBool::new(false));
+        let quality = match &restore {
+            Some(path) => calibraw_ai::models::denoise::saved_result_quality(path),
+            None => Some(self.ai.ai_denoise_quality),
+        };
         let job = match restore {
             Some(path) => AiDenoiseJob::Restore { path },
             None => AiDenoiseJob::Infer {
@@ -221,10 +237,6 @@ impl CalibRawApp {
                 downloads,
             },
         };
-        self.ai.denoise_run = (!saved_result_exists).then_some((
-            self.persistence.document_generation,
-            self.ai.ai_denoise_quality,
-        ));
         let receiver = calibraw_ai::models::denoise::spawn_ai_denoise(
             calibraw_ai::models::denoise::model_cache_dir(),
             raw,
@@ -246,7 +258,10 @@ impl CalibRawApp {
             progress,
             cancelling: false,
             receiver: ForegroundOperationReceiver::AiDenoise(receiver),
-            context: ForegroundOperationContext::AiDenoise,
+            context: ForegroundOperationContext::AiDenoise {
+                quality,
+                retained_previous,
+            },
         });
         let changed = !self.develop.exposure.ai_denoise_enabled;
         self.develop.exposure.ai_denoise_enabled = true;
@@ -326,6 +341,13 @@ impl CalibRawApp {
         if stale {
             return;
         }
+        let ForegroundOperationContext::AiDenoise {
+            quality,
+            retained_previous,
+        } = operation.context
+        else {
+            return;
+        };
         self.preview.quality_dirty = true;
         self.discard_auxiliary_previews();
         self.preview.pending_stage = None;
@@ -344,26 +366,29 @@ impl CalibRawApp {
                     .ok_or_else(|| anyhow::anyhow!(tr("the RAW was closed")))
                     .and_then(|raw| raw.set_ai_denoised_image(image));
                 match install {
-                    Ok(()) => match save_error {
-                        Some(error) => self.report_error(
-                            ErrorKind::AiDenoiseNotSaved,
-                            super::photo_companions::ai_denoise_not_saved_message(&error),
-                        ),
-                        None => {
-                            self.ui.notice = Some(
+                    Ok(()) => {
+                        self.ai.denoise_run =
+                            quality.map(|model| (self.persistence.document_generation, model));
+                        match save_error {
+                            Some(error) => self.report_error(
+                                ErrorKind::AiDenoiseNotSaved,
+                                super::photo_companions::ai_denoise_not_saved_message(&error),
+                            ),
+                            None => {
+                                self.ui.notice = Some(
                                     tr("AI denoise applied locally. Standard denoise values were preserved.")
                                         .to_owned(),
                                 );
-                            self.publish_open_photo_companion(
-                                crate::sidecar::PhotoCompanion::AiDenoise,
-                            );
+                                self.publish_open_photo_companion(
+                                    crate::sidecar::PhotoCompanion::AiDenoise,
+                                );
+                            }
                         }
-                    },
+                    }
                     Err(error) => {
-                        let changed = self.develop.exposure.ai_denoise_enabled;
-                        self.develop.exposure.ai_denoise_enabled = false;
-                        self.develop.target_exposure.ai_denoise_enabled = false;
-                        if changed {
+                        if !retained_previous {
+                            self.develop.exposure.ai_denoise_enabled = false;
+                            self.develop.target_exposure.ai_denoise_enabled = false;
                             self.note_edit_changed();
                         }
                         self.report_error(
@@ -376,6 +401,7 @@ impl CalibRawApp {
                     }
                 }
             }
+            Ok(_) if retained_previous => {}
             Ok(_) => {
                 self.develop.exposure.ai_denoise_enabled = false;
                 self.develop.target_exposure.ai_denoise_enabled = false;
@@ -386,11 +412,13 @@ impl CalibRawApp {
                 self.ai.denoise_resume_pending = true;
             }
             Err(error) => {
-                let changed = self.develop.exposure.ai_denoise_enabled;
-                self.develop.exposure.ai_denoise_enabled = false;
-                self.develop.target_exposure.ai_denoise_enabled = false;
-                if changed {
-                    self.note_edit_changed();
+                if !retained_previous {
+                    let changed = self.develop.exposure.ai_denoise_enabled;
+                    self.develop.exposure.ai_denoise_enabled = false;
+                    self.develop.target_exposure.ai_denoise_enabled = false;
+                    if changed {
+                        self.note_edit_changed();
+                    }
                 }
                 if !error.contains("cancelled") {
                     self.report_error(

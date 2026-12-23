@@ -392,19 +392,41 @@ pub(crate) fn object_mask_quality_control(
     app.set_object_mask_quality(quality);
 }
 
-fn denoise_quality_control(ui: &mut Ui, app: &mut CalibRawApp) {
+pub(crate) fn denoise_picker(
+    ui: &mut Ui,
+    chosen: &mut calibraw_ai::models::denoise::AiDenoiseQuality,
+    id: &'static str,
+) {
     use calibraw_ai::models::denoise::AiDenoiseQuality;
+    moduwu_design::form_combo_with_help(
+        ui,
+        tr("AI denoise quality"),
+        id,
+        chosen.label(),
+        168.0,
+        tr("Sets the model for new RAW results. Re-apply in Detail to replace an existing result. Lower strength mixes more original sensor detail back in on Bayer photos."),
+        |ui| {
+            for option in AiDenoiseQuality::ALL {
+                let status = if option.models_are_present() {
+                    tr("Installed").to_owned()
+                } else {
+                    format!("{:.1} MB", option.download_bytes() as f64 / 1_000_000.0)
+                };
+                moduwu_design::combo_value(ui, chosen, option, format!("{} · {status}", option.label()));
+            }
+        },
+    );
+}
+
+fn denoise_quality_control(ui: &mut Ui, app: &mut CalibRawApp) {
     let current = app.ai.ai_denoise_quality;
     let mut chosen = current;
-    ui.add_enabled_ui(!app.ai_denoise_running() && app.ai.consent.is_none(), |ui| {
-        moduwu_design::form_combo_with_help(ui,tr("AI denoise quality"),"settings-ai-denoise-quality",current.label(),160.0,
-            tr("Applies to new results. To update this photo, turn AI denoise off and back on."),
-            |ui| {
-                for option in AiDenoiseQuality::ALL {
-                    moduwu_design::combo_value(ui,&mut chosen,option,option.label());
-                }
-            });
-    });
+    ui.add_enabled_ui(
+        !app.ai_denoise_running() && app.ai.consent.is_none(),
+        |ui| {
+            denoise_picker(ui, &mut chosen, "settings-ai-denoise-quality");
+        },
+    );
     if chosen != current {
         app.set_ai_denoise_quality(chosen);
     }

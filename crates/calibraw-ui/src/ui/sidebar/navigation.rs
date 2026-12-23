@@ -431,6 +431,7 @@ impl Sidebar {
         let mut changed = false;
         let mut lens_changed = false;
         let mut ai_denoise_request = None;
+        let mut denoise_quality = app.ai.ai_denoise_quality;
         let white_balance_raw = app.develop.loaded_raw.clone();
         let area_picker_before = app.develop_ui.area_picker;
         let hot_pixels = app.hot_pixel_removal_available();
@@ -454,6 +455,8 @@ impl Sidebar {
             hot_pixels,
             ai_denoise,
             ai_strength_available,
+            applied_quality: app.applied_denoise_quality(),
+            can_choose_model: !app.ai_denoise_running() && app.ai.consent.is_none(),
             // The radius of the source the previews render.
             capture_radius: app
                 .develop
@@ -510,6 +513,7 @@ impl Sidebar {
                         &mut app.develop.exposure,
                         &detail_defaults,
                         detail_photo,
+                        &mut denoise_quality,
                         false,
                     );
                     changed |= detail_changed;
@@ -592,6 +596,7 @@ impl Sidebar {
                             &mut app.develop.exposure,
                             &detail_defaults,
                             detail_photo,
+                            &mut denoise_quality,
                             true,
                         );
                         changed |= detail_changed;
@@ -643,6 +648,9 @@ impl Sidebar {
         }
         if lens_changed {
             app.lens_correction_edited();
+        }
+        if denoise_quality != app.ai.ai_denoise_quality {
+            app.set_ai_denoise_quality(denoise_quality);
         }
         if let Some(enabled) = ai_denoise_request {
             app.set_ai_denoise_enabled(enabled);

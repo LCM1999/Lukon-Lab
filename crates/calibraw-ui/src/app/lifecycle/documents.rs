@@ -545,6 +545,9 @@ impl CalibRawApp {
                 self.install_loaded_look_lut(loaded.look_lut, loaded.look_lut_table);
                 self.develop.original_raw = Some(loaded.original_raw);
                 self.develop.loaded_raw = Some(loaded.full_raw);
+                self.ai.denoise_run = loaded
+                    .denoise_quality
+                    .map(|quality| (loaded.document_generation, quality));
                 self.develop.preview_raw = Some(loaded.preview_raw);
                 self.install_raw_edit_timer(loaded.editing_time_ms);
                 self.preview.program_template = Some(loaded.pipeline.program_template());
